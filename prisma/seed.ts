@@ -1,26 +1,12 @@
 import * as bcrypt from "bcryptjs";
-import "dotenv/config"; // Pastikan dotenv dipanggil paling atas
-import { Pool } from "pg"; // Menggunakan driver bawaan pg pool
-import { PrismaPg } from "@prisma/adapter-pg";
+import "dotenv/config";
 import {
   AwbStatus,
-  PrismaClient,
   ScanActor,
   UserRole,
 } from "../src/generated/prisma";
 
-// 1. Ambil koneksi database dari env
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error("DATABASE_URL is not defined in your environment variables.");
-}
-
-// 2. Buat instans adapter driver PostgreSQL
-const pool = new Pool({ connectionString });
-const adapter = new PrismaPg(pool);
-
-// 3. Masukkan adapter ke dalam opsi PrismaClient
-const prisma = new PrismaClient({ adapter });
+import {prisma} from '@/lib/prisma'
 
 async function main() {
   console.log("🌱 Start seeding...");
