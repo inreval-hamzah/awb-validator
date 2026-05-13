@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  DISPATCHER
+}
+
+enum AwbStatus {
+  READY_TO_SHIP
+  DISPATCH_SCANNED
+  HANDED_OVER
+  CANCELLED
+}
+
+enum ScanActor {
+  ADMIN
+  DISPATCHER
+  SYSTEM
+}
+
+model User {
+  id          String     @id @default(uuid()) @db.Uuid
+  warehouseId String?    @db.Uuid
+  warehouse   Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+
+  name         String
+  email        String @unique
+  passwordHash String
+
+  role UserRole
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  scanLogs        ScanLog[]
+  handoverBatches HandoverBatch[]
+  refreshTokens   RefreshToken[]
+
+  adminScannedAwbs      Awb[] @relation(name: "AdminScanner")
+  dispatcherScannedAwbs Awb[] @relation(name: "DispatcherScanner")
+
+  @@index([role, isActive])
+}
+
+model Vendor {
+  id String @id @default(uuid()) @db.Uuid
+
+  name String @unique
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  handoverBatches HandoverBatch[]
+
+  @@index([isActive])
+}
+
+model Awb {
+  id          String    @id @default(uuid()) @db.Uuid
+  warehouseId String    @db.Uuid
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+
+  awbNumber String @unique
+
+  status AwbStatus @default(READY_TO_SHIP)
+
+  adminScannedAt      DateTime?
+  dispatcherScannedAt DateTime?
+  handedOverAt        DateTime?
+
+  adminScannerId String? @db.Uuid
+  adminScanner   User?   @relation(name: "AdminScanner", fields: [adminScannerId], references: [id], onDelete: SetNull)
+
+  dispatcherScannerId String? @db.Uuid
+  dispatcherScanner   User?   @relation(name: "DispatcherScanner", fields: [dispatcherScannerId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  handoverItem HandoverItem?
+  scanLogs     ScanLog[]
+
+  @@index([status, deletedAt])
+  @@index([status, createdAt(sort: Desc)]) // Dioptimasi: Mempercepat filter status berdasarkan entri terbaru
+  @@index([createdAt(sort: Desc)]) // Dioptimasi: Mempercepat kueri dasbor logistik utama
+}
+
+model HandoverBatch {
+  id          String    @id @default(uuid()) @db.Uuid
+  warehouseId String    @db.Uuid
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+
+  handoverCode String @unique
+
+  courierName  String
+  vehiclePlate String
+
+  handedOverAt DateTime @default(now())
+
+  notes String?
+
+  vendorId String @db.Uuid
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+
+  dispatcherId String @db.Uuid
+  dispatcher   User   @relation(fields: [dispatcherId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items HandoverItem[]
+
+  @@index([handoverCode])
+  @@index([vendorId, handedOverAt(sort: Desc)]) // Dioptimasi: Mempercepat pelaporan manifes vendor terbaru
+  @@index([dispatcherId])
+}
+
+model HandoverItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  handoverBatchId String @db.Uuid
+  awbId           String @unique @db.Uuid
+
+  createdAt DateTime @default(now())
+
+  handoverBatch HandoverBatch @relation(fields: [handoverBatchId], references: [id], onDelete: Cascade)
+
+  awb Awb @relation(fields: [awbId], references: [id], onDelete: Restrict)
+
+  @@unique([handoverBatchId, awbId]) // Ditambahkan: Proteksi mutlak database agar resi tidak bisa masuk ke batch yang sama dua kali
+  @@index([handoverBatchId])
+}
+
+model ScanLog {
+  id String @id @default(uuid()) @db.Uuid
+
+  awbId String @db.Uuid
+  awb   Awb    @relation(fields: [awbId], references: [id], onDelete: Cascade)
+
+  userId String? @db.Uuid
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  actor ScanActor
+
+  previousStatus AwbStatus?
+  newStatus      AwbStatus
+
+  notes String?
+
+  ipAddress String?
+  userAgent String?
+
+  createdAt DateTime @default(now())
+
+  @@index([awbId, createdAt(sort: Desc)])
+  @@index([userId])
+  @@index([actor])
+}
+
+model RefreshToken {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tokenHash String @unique
+
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model Warehouse {
+  id String @id @default(uuid()) @db.Uuid
+
+  code String @unique
+  name String
+
+  address  String?
+  timezone String?
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users           User[]
+  awbs            Awb[]
+  handoverBatches HandoverBatch[]
+
+  @@index([code])
+  @@index([isActive])
+}
