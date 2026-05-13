@@ -1,22 +1,36 @@
 import { LoginCredentials, LoginResponse } from "../_types";
+import { JsonApiErrorDocument } from "@/app/(pages)/(menus)/dashboard/_types";
 
 /**
- * Melakukan proses login data kredensial pengguna ke Server API
+ * Melakukan pengiriman data kredensial login pengguna ke Server API.
+ * Mendukung pembongkaran error berbasis spesifikasi dokumen kesalahan JSON:API.
+ * 
+ * @throws {Error} Mengembalikan pesan deskripsi kesalahan spesifik dari database.
+ * @returns {Promise<LoginResponse>} Objek data user hasil otentikasi sukses.
  */
 export async function loginUser(credentials: LoginCredentials): Promise<LoginResponse> {
   const response = await fetch("/api/v1/login", {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": "application/vnd.api+json",
+      "Accept": "application/vnd.api+json",
     },
     body: JSON.stringify(credentials),
   });
 
   const data = await response.json();
 
+  // 1. Tangani Error Berbasis Kerangka Dokumen Kesalahan JSON:API
   if (!response.ok) {
-    throw new Error(data.error || "Authentication failed. Please check your inputs.");
+    const errorDocument = data as JsonApiErrorDocument;
+    if (errorDocument.errors && errorDocument.errors.length > 0) {
+      const firstError = errorDocument.errors[0];
+      const errorMessage = firstError.detail || firstError.title || "Authentication failed.";
+      throw new Error(errorMessage);
+    }
+    throw new Error(data.message || "Authentication failed. Please check your inputs.");
   }
 
+  // 2. Kembalikan data sukses (Jika tipe LoginResponse Anda ingin disesuaikan dengan skema JSON:API)
   return data as LoginResponse;
 }

@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import Image from "next/image";
+import Link from "next/link";
 
 export default function MobileLoginView() {
   const { form, onSubmit, isLoading, isForgotPasswordOpen, setIsForgotPasswordOpen } = useLogin();
@@ -20,15 +22,24 @@ export default function MobileLoginView() {
 
       <Card className="w-full max-w-[440px] mx-auto border-border/80 bg-card/60 backdrop-blur-lg shadow-xl">
         <CardHeader className="space-y-4 text-center">
-          <div className="mx-auto bg-primary text-primary-foreground p-2.5 rounded-xl shadow-xs w-fit">
-            <QrCode className="h-6 w-6" />
+          <div className="mx-auto p-2.5 rounded-xl shadow-xs w-fit">
+            <Link href="http://localhost:3000" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
+              <Image
+                src="/inreval.webp"
+                alt="Inreval Logo"
+                width={32}
+                height={32}
+                className="rounded-lg object-cover"
+                priority
+              />
+            </Link>
           </div>
           <div className="space-y-1">
             <CardTitle className="text-xl font-black tracking-tight text-foreground">{LOGIN_TEXTS.title}</CardTitle>
             <CardDescription className="text-xs text-muted-foreground">{LOGIN_TEXTS.subtitle}</CardDescription>
           </div>
         </CardHeader>
-        
+
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
             {/* Input Email */}

@@ -1,125 +1,246 @@
 "use client";
 
-import { Activity, BarChart3, Box, FileSpreadsheet, RefreshCw, Truck } from "lucide-react";
+import * as React from "react";
+import { ColumnDef } from "@tanstack/react-table";
 import { useDashboard } from "../../_hooks/use-dashboard";
-import { DASHBOARD_METRICS_LABELS, DASHBOARD_TITLES } from "../../_constants";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DASHBOARD_TITLES, METRICS_VISUAL_CONFIG } from "../../_constants";
+import { RecentBatch, RecentLog } from "../../_types";
+import Stats from "@/components/main/stats";
+import { Datatable } from "@/components/main/datatable";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { RefreshCw, ExternalLink } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDistanceToNow } from "date-fns";
+import { id } from "date-fns/locale";
 
-export default function DesktopDashboardView() {
-  const { metrics, batches, logs, isRefreshing, handleManualRefresh } = useDashboard();
+// Opsi array statis terdefinisi di luar komponen untuk mencegah instansiasi referensi memori baru [1]
+const DASHBOARD_FEED_SIZE_OPTIONS = [5];
+
+const batchColumns: ColumnDef<RecentBatch>[] = [
+  {
+    accessorKey: "handoverCode",
+    header: "Code",
+    cell: ({ row }) => (
+      <span className="font-mono text-xs font-bold text-foreground">
+        {row.original.handoverCode}
+      </span>
+    ),
+  },
+  {
+    accessorKey: "courierName",
+    header: "Courier / Vendor",
+    cell: ({ row }) => (
+      <div className="text-xs">
+        <div className="font-bold text-foreground">{row.original.courierName}</div>
+        <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
+          {row.original.vehiclePlate} • {row.original.vendor.name}
+        </div>
+      </div>
+    ),
+  },
+  {
+    accessorKey: "itemCount",
+    header: "Items",
+    cell: ({ row }) => (
+      <span className="font-black text-primary tabular-nums">
+        {row.original.itemCount.toLocaleString("id-ID")} Pcs
+      </span>
+    ),
+  },
+  {
+    accessorKey: "handedOverAt",
+    header: "Time",
+    cell: ({ row }) => (
+      <span className="text-muted-foreground text-xs whitespace-nowrap">
+        {formatDistanceToNow(new Date(row.original.handedOverAt), { addSuffix: true, locale: id })}
+      </span>
+    ),
+  },
+  {
+    id: "actions",
+    header: "",
+    cell: ({ row }) => (
+      <a 
+        href={row.original.links.self} 
+        target="_blank" 
+        rel="noopener noreferrer" 
+        className="text-muted-foreground hover:text-foreground transition-colors inline-block p-1"
+      >
+        <ExternalLink className="h-3.5 w-3.5" />
+      </a>
+    ),
+  }
+];
+
+const logColumns: ColumnDef<RecentLog>[] = [
+  {
+    accessorKey: "awbNumber",
+    header: "AWB Number",
+    cell: ({ row }) => (
+      <span className="font-mono text-xs font-bold text-foreground tracking-tight">
+        {row.original.awbNumber}
+      </span>
+    ),
+  },
+  {
+    accessorKey: "operator",
+    header: "Operator",
+    cell: ({ row }) => (
+      <div className="text-xs">
+        <div className="font-medium text-foreground">{row.original.operator}</div>
+        <div className="text-[10px] text-muted-foreground font-semibold mt-0.5 uppercase tracking-wide">
+          {row.original.actor.toLowerCase()}
+        </div>
+      </div>
+    ),
+  },
+  {
+    accessorKey: "newStatus",
+    header: "Activity Status",
+    cell: ({ row }) => (
+      <Badge variant="outline" className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-muted/30 border-border">
+        {row.original.newStatus.replace(/_/g, ' ')}
+      </Badge>
+    ),
+  },
+  {
+    accessorKey: "createdAt",
+    header: "Time",
+    cell: ({ row }) => (
+      <span className="text-muted-foreground text-xs whitespace-nowrap">
+        {formatDistanceToNow(new Date(row.original.createdAt), { addSuffix: true, locale: id })}
+      </span>
+    ),
+  }
+];
+
+export default function DesktopDashboard() {
+  const { 
+    metrics, 
+    batches, 
+    logs, 
+    isLoading, 
+    isRefreshing, 
+    handleManualRefresh 
+  } = useDashboard();
+
+  if (isLoading) {
+    return <DashboardSkeleton />;
+  }
+
+  const metricItems = metrics ? [
+    { label: METRICS_VISUAL_CONFIG.readyToShip.label, value: metrics.readyToShip, icon: METRICS_VISUAL_CONFIG.readyToShip.icon, colorClass: METRICS_VISUAL_CONFIG.readyToShip.colorClass },
+    { label: METRICS_VISUAL_CONFIG.dispatchScanned.label, value: metrics.dispatchScanned, icon: METRICS_VISUAL_CONFIG.dispatchScanned.icon, colorClass: METRICS_VISUAL_CONFIG.dispatchScanned.colorClass },
+    { label: METRICS_VISUAL_CONFIG.handedOver.label, value: metrics.handedOver, icon: METRICS_VISUAL_CONFIG.handedOver.icon, colorClass: METRICS_VISUAL_CONFIG.handedOver.colorClass },
+    { label: METRICS_VISUAL_CONFIG.cancelled.label, value: metrics.cancelled, icon: METRICS_VISUAL_CONFIG.cancelled.icon, colorClass: METRICS_VISUAL_CONFIG.cancelled.colorClass },
+    { label: METRICS_VISUAL_CONFIG.totalProcessed.label, value: metrics.totalProcessed, icon: METRICS_VISUAL_CONFIG.totalProcessed.icon, colorClass: METRICS_VISUAL_CONFIG.totalProcessed.colorClass },
+  ] : [];
 
   return (
-    <div className="hidden lg:flex flex-col space-y-8 p-8 bg-background font-sans w-full min-h-screen">
-      {/* Judul Kontrol Atas */}
+    <div className="hidden lg:block space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-black tracking-tight text-foreground">{DASHBOARD_TITLES.header}</h1>
-          <p className="text-sm text-muted-foreground">Real-time supply chain throughput and relational database logging matrix.</p>
+          <h1 className="text-2xl font-black tracking-tight text-foreground">{DASHBOARD_TITLES.header}</h1>
+          <p className="text-xs text-muted-foreground mt-1">{DASHBOARD_TITLES.subheader}</p>
         </div>
-        <Button onClick={handleManualRefresh} disabled={isRefreshing} size="sm" variant="outline" className="gap-2">
-          <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
-          Force Sync
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={handleManualRefresh} 
+          disabled={isRefreshing}
+          className="shadow-xs cursor-pointer"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 mr-2 ${isRefreshing ? "animate-spin" : ""}`} />
+          Synchronize
         </Button>
       </div>
 
-      {/* Grid Metrik Panel */}
-      <div className="grid grid-cols-5 gap-4">
-        <Card className="border-border">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{DASHBOARD_METRICS_LABELS.ready}</CardTitle>
-            <Box className="h-4 w-4 text-amber-500" />
+      {metricItems.length > 0 && (
+        <Stats 
+          items={metricItems} 
+          className="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" 
+        />
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        {/* Sektor Tabel Manifes Serah Terima Logistik */}
+        <Card className="border-border bg-card shadow-xs">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              {DASHBOARD_TITLES.manifestSection}
+            </CardTitle>
+            <CardDescription className="text-[11px] text-muted-foreground/80 mt-0.5">
+              Manifes berkas keluar untuk penyerahan paket ke kurir eksternal.
+            </CardDescription>
           </CardHeader>
-          <CardContent><div className="text-3xl font-black">{metrics?.readyToShip ?? 0}</div></CardContent>
+          <CardContent>
+            <Datatable
+              columns={batchColumns}
+              data={batches}
+              isLoading={isRefreshing && batches.length === 0}
+              pageCount={1}
+              currentPage={1}
+              onPageChange={() => {}} 
+              pageSize={5}
+              onPageSizeChange={() => {}}
+              pageSizeOptions={DASHBOARD_FEED_SIZE_OPTIONS}
+              emptyMessage="Belum ada manifes penyerahan yang tercatat hari ini."
+            />
+          </CardContent>
         </Card>
-        <Card className="border-border">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{DASHBOARD_METRICS_LABELS.scanned}</CardTitle>
-            <Activity className="h-4 w-4 text-blue-500" />
+
+        {/* Sektor Tabel Audit Trail Riwayat Pemindaian Resi */}
+        <Card className="border-border bg-card shadow-xs">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              {DASHBOARD_TITLES.logSection}
+            </CardTitle>
+            <CardDescription className="text-[11px] text-muted-foreground/80 mt-0.5">
+              Arus data aktivitas pelacakan pemindaian kode resi AWB di stasiun.
+            </CardDescription>
           </CardHeader>
-          <CardContent><div className="text-3xl font-black">{metrics?.dispatchScanned ?? 0}</div></CardContent>
+          <CardContent>
+            <Datatable
+              columns={logColumns}
+              data={logs}
+              isLoading={isRefreshing && logs.length === 0}
+              pageCount={1}
+              currentPage={1}
+              onPageChange={() => {}} 
+              pageSize={5}
+              onPageSizeChange={() => {}}
+              pageSizeOptions={DASHBOARD_FEED_SIZE_OPTIONS}
+              emptyMessage="Belum ada aktivitas perekaman pemindaian resi masuk/keluar."
+            />
+          </CardContent>
         </Card>
-        <Card className="border-border">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{DASHBOARD_METRICS_LABELS.done}</CardTitle>
-            <Truck className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent><div className="text-3xl font-black">{metrics?.handedOver ?? 0}</div></CardContent>
-        </Card>
-        <Card className="border-border">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{DASHBOARD_METRICS_LABELS.void}</CardTitle>
-            <Box className="h-4 w-4 text-destructive" />
-          </CardHeader>
-          <CardContent><div className="text-3xl font-black">{metrics?.cancelled ?? 0}</div></CardContent>
-        </Card>
-        <Card className="border-border bg-primary text-primary-foreground">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider opacity-80">Total Throughput</CardTitle>
-            <BarChart3 className="h-4 w-4 opacity-80" />
-          </CardHeader>
-          <CardContent><div className="text-3xl font-black">{metrics?.totalProcessed ?? 0}</div></CardContent>
-        </Card>
+
       </div>
+    </div>
+  );
+}
 
-      {/* Panel Data Grid Ganda (Manifes & Audit Log) */}
-      <div className="grid grid-cols-12 gap-6">
-        {/* Manifes Serah Terima Terbaru */}
-        <Card className="col-span-7 border-border">
-          <CardHeader className="flex flex-row items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-muted-foreground" /><CardTitle className="text-lg font-bold">{DASHBOARD_TITLES.manifestSection}</CardTitle></CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Code</TableHead>
-                  <TableHead>Vendor</TableHead>
-                  <TableHead>Courier</TableHead>
-                  <TableHead className="text-center">Items</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {batches.length === 0 ? (
-                  <TableRow><TableCell colSpan={4} className="text-center text-xs text-muted-foreground py-8">No transfer batches recorded today.</TableCell></TableRow>
-                ) : (
-                  batches.map((b) => (
-                    <TableRow key={b.id} className="text-sm">
-                      <TableCell className="font-mono font-bold text-primary">{b.code}</TableCell>
-                      <TableCell>{b.vendor}</TableCell>
-                      <TableCell className="text-muted-foreground">{b.courier} ({b.plate})</TableCell>
-                      <TableCell className="text-center font-bold">{b.itemCount} AWB</TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-
-        {/* Live Audit Pemindaian */}
-        <Card className="col-span-5 border-border">
-          <CardHeader className="flex flex-row items-center gap-2"><Activity className="h-5 w-5 text-muted-foreground" /><CardTitle className="text-lg font-bold">{DASHBOARD_TITLES.logSection}</CardTitle></CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {logs.length === 0 ? (
-                <p className="text-center text-xs text-muted-foreground py-8">No recent scan activity detected.</p>
-              ) : (
-                logs.map((l) => (
-                  <div key={l.id} className="flex items-start justify-between p-3 rounded-lg border border-border/60 bg-muted/20 text-xs">
-                    <div className="space-y-1">
-                      <p className="font-mono font-bold text-foreground">{l.awbNumber}</p>
-                      <p className="text-muted-foreground">Operator: {l.operator}</p>
-                    </div>
-                    <Badge variant={l.newStatus === "HANDED_OVER" ? "default" : "secondary"}>
-                      {l.newStatus}
-                    </Badge>
-                  </div>
-                ))
-              )}
-            </div>
-          </CardContent>
-        </Card>
+function DashboardSkeleton() {
+  return (
+    <div className="hidden lg:block space-y-6">
+      <div className="flex justify-between">
+        <div>
+          <Skeleton className="h-7 w-56 bg-muted/60" />
+          <Skeleton className="h-4 w-72 mt-2 bg-muted/40" />
+        </div>
+        <Skeleton className="h-9 w-28 bg-muted/60" />
+      </div>
+      <div className="grid grid-cols-5 gap-4">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Skeleton key={i} className="h-24 rounded-xl bg-muted/50" />
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-6">
+        <Skeleton className="h-80 rounded-xl bg-muted/40" />
+        <Skeleton className="h-80 rounded-xl bg-muted/40" />
       </div>
     </div>
   );

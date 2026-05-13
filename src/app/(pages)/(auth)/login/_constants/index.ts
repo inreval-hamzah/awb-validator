@@ -3,7 +3,7 @@ export const AUTH_KEYS = {
 } as const;
 
 export const LOGIN_TEXTS = {
-  title: "Inreval.com",
+  title: "Inreval",
   subtitle: "AWB Validator & Handover Hub",
   welcomeHeadline: "Streamline Your Warehouse Operations",
   welcomeDesc: "Realtime barcode validation, rigid dispatch tracking, and absolute transaction audit logs powered by PostgreSQL.",

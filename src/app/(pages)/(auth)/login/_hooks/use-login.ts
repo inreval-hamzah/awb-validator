@@ -1,30 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { loginSchema, LoginCredentials } from "../_types";
 import { AUTH_KEYS } from "../_constants";
 import { loginUser } from "../_services/auth-service";
 
+/**
+ * Custom hook untuk mengelola alur logika otentikasi pada halaman masuk.
+ * Menggunakan React Hook Form, Zod, dan TanStack Query Mutation v5.
+ */
 export function useLogin() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [isLoading, setIsLoading] = useState(false);
-  const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
+  const [isForgotPasswordOpen, setIsForgotPasswordOpen] = React.useState(false);
 
-  // Deteksi jika dialihkan oleh middleware karena sesi habis
-  useEffect(() => {
+  // 1. Deteksi pengalihan akibat sesi kedaluwarsa dari middleware
+  React.useEffect(() => {
     if (searchParams.get("reason") === "session_expired") {
-      toast.error("Session Expired", {
-        description: "Your session has ended. Please log in again to resume tracking.",
+      toast.error("Sesi Telah Berakhir", {
+        description: "Masa aktif token Anda habis. Silakan login kembali untuk melanjutkan operasional.",
       });
     }
   }, [searchParams]);
 
-  // Inisialisasi React Hook Form dengan Zod Resolver
+  // 2. Inisialisasi konfigurasi React Hook Form & Resolver Zod
   const form = useForm<LoginCredentials>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -34,8 +38,8 @@ export function useLogin() {
     },
   });
 
-  // Muat email tersimpan jika fitur "Remember Me" sebelumnya aktif
-  useEffect(() => {
+  // 3. Ambil data email tersimpan jika fitur "Remember Me" aktif sebelumnya
+  React.useEffect(() => {
     const savedEmail = localStorage.getItem(AUTH_KEYS.REMEMBER_ME_EMAIL);
     if (savedEmail) {
       form.setValue("email", savedEmail);
@@ -43,43 +47,44 @@ export function useLogin() {
     }
   }, [form]);
 
-  const onSubmit = async (data: LoginCredentials) => {
-    setIsLoading(true);
-    try {
-      const response = await loginUser({
-        email: data.email,
-        password: data.password,
-        rememberMe: data.rememberMe
-      });
-
-      if (response.success) {
-        // Kelola memori penyimpanan email
-        if (data.rememberMe) {
-          localStorage.setItem(AUTH_KEYS.REMEMBER_ME_EMAIL, data.email);
-        } else {
-          localStorage.removeItem(AUTH_KEYS.REMEMBER_ME_EMAIL);
-        }
-
-        toast.success("Authentication Successful", {
-          description: `Welcome back, ${response.user.name}. Opening logistics hub...`,
-        });
-
-        router.push("/dashboard");
-        router.refresh();
+  // 4. Manajemen State Mutasi Pengiriman Form Menggunakan TanStack Query
+  const loginMutation = useMutation({
+    mutationFn: loginUser,
+    onSuccess: (response, variables) => {
+      // Fitur Remember Me: Sinkronisasi email ke penyimpanan lokal browser
+      if (variables.rememberMe) {
+        localStorage.setItem(AUTH_KEYS.REMEMBER_ME_EMAIL, variables.email);
+      } else {
+        localStorage.removeItem(AUTH_KEYS.REMEMBER_ME_EMAIL);
       }
-    } catch (error: any) {
-      toast.error("Authentication Failed", {
-        description: error.message || "Invalid database connection or credentials.",
+
+      // Membongkar data nama pengguna dari struktur data atribut standar JSON:API
+      const userName = (response.data.attributes as any)?.name || "Operator";
+
+      toast.success("Otentikasi Berhasil", {
+        description: `Selamat datang kembali, ${userName}. Membuka control center logistik...`,
       });
-    } finally {
-      setIsLoading(false);
+
+      // Alihkan rute secara aman dan bersihkan cache komponen lawas
+      router.push("/dashboard");
+      router.refresh();
+    },
+    onError: (error: Error) => {
+      toast.error("Otentikasi Gagal", {
+        description: error.message || "Email atau sandi salah, silakan periksa kembali.",
+      });
     }
+  });
+
+  // 5. Pembungkus fungsi kirim untuk dikonsumsi elemen JSX Form
+  const onSubmit = (data: LoginCredentials) => {
+    loginMutation.mutate(data);
   };
 
   return {
     form,
     onSubmit: form.handleSubmit(onSubmit),
-    isLoading,
+    isLoading: loginMutation.isPending, // Mengambil status loading langsung dari TanStack Query
     isForgotPasswordOpen,
     setIsForgotPasswordOpen,
   };

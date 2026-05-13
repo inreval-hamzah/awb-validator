@@ -1,40 +1,69 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { DashboardMetrics, RecentBatchPayload, RecentLogPayload } from "../_types";
 import { fetchDashboardData } from "../_services/dashboard-service";
 
+/**
+ * Custom Hook untuk mengelola data telemetri operasional Gudang (Dashboard).
+ * Menggunakan TanStack Query v5 untuk otomatisasi sinkronisasi data real-time,
+ * caching yang optimal, dan pencegahan duplikasi request jaringan.
+ */
 export function useDashboard() {
-  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
-  const [batches, setBatches] = useState<RecentBatchPayload[]>([]);
-  const [logs, setLogs] = useState<RecentLogPayload[]>([]);
-  const [isRefreshing, setIsRefreshing] = useState(true);
+  // Integrasi query utama dari TanStack Query
+  const {
+    data,
+    isLoading,
+    isRefetching,
+    error,
+    refetch
+  } = useQuery({
+    queryKey: ["dashboard", "telemetry"],
+    queryFn: fetchDashboardData,
+    // Sinkronisasi otomatis (polling) setiap 30 detik untuk live monitoring
+    refetchInterval: 30000,
+    // Jaga agar data background refresh tidak mengacaukan layout UI yang sedang aktif
+    refetchIntervalInBackground: false,
+    // Mencegah request berulang secara agresif ketika window browser kehilangan fokus
+    refetchOnWindowFocus: false,
+    // Batas toleransi percobaan ulang request sebelum melempar error ke UI
+    retry: 1,
+  });
 
-  const loadData = useCallback(async () => {
-    setIsRefreshing(true);
-    try {
-      const response = await fetchDashboardData();
-      if (response.success) {
-        setMetrics(response.metrics);
-        setBatches(response.recentBatches);
-        setLogs(response.recentLogs);
-      }
-    } catch (error: any) {
+  // Efek samping untuk menampilkan notifikasi jika sinkronisasi background gagal
+  React.useEffect(() => {
+    if (error) {
       toast.error("Telemetry Synchronization Failed", {
-        description: error.message,
+        description: error instanceof Error ? error.message : "Failed to load dashboard data",
       });
-    } finally {
-      setIsRefreshing(false);
     }
-  }, []);
+  }, [error]);
 
-  useEffect(() => {
-    loadData();
-    // Jalankan auto-refresh setiap 30 detik untuk kebutuhan live monitoring gudang
-    const interval = setInterval(loadData, 30000);
-    return () => clearInterval(interval);
-  }, [loadData]);
+  // Fungsi penangan interaksi penyegaran data secara manual oleh operator
+  const handleManualRefresh = React.useCallback(async () => {
+    try {
+      await refetch();
+      toast.success("Dashboard data updated", {
+        description: "Latest warehouse metrics successfully synchronized."
+      });
+    } catch (err) {
+      // Error penanganan global sudah di-cover oleh useEffect di atas
+    }
+  }, [refetch]);
 
-  return { metrics, batches, logs, isRefreshing, handleManualRefresh: loadData };
+  return {
+    // Ekstraksi data murni dengan fallback nilai default agar UI tidak pecah saat loading
+    metrics: data?.metrics ?? null,
+    batches: data?.recentBatches ?? [],
+    logs: data?.recentLogs ?? [],
+    
+    // Status indikator untuk kebutuhan UI Skeleton Loader
+    isLoading,
+    // Status indikator khusus saat proses re-fetch background/manual berjalan
+    isRefreshing: isRefetching,
+    
+    // Trigger aksi
+    handleManualRefresh,
+  };
 }

@@ -1,6 +1,10 @@
 import { z } from "zod";
+import { JsonApiResource } from "@/lib/api-response";
 
-// Skema Validasi Zod untuk Login Form
+/**
+ * Skema Validasi Zod untuk Kebutuhan Kontrol Form Login Klien.
+ * Membantu React Hook Form dalam melakukan interupsi instan sebelum data dikirim ke API.
+ */
 export const loginSchema = z.object({
   email: z
     .string()
@@ -14,7 +18,11 @@ export const loginSchema = z.object({
 
 export type LoginCredentials = z.infer<typeof loginSchema>;
 
-export interface LoginUserPayload {
+/**
+ * Interface Kustom hasil ekstraksi (flattening) JSON:API 
+ * yang siap dipakai secara bersih di dalam state management / UI komponen.
+ */
+export interface LoginUserCleanPayload {
   id: string;
   name: string;
   email: string;
@@ -25,8 +33,16 @@ export interface LoginUserPayload {
   } | null;
 }
 
+/**
+ * Struktur Dokumen Sukses Login yang Akurat Sesuai Kembalian JSON:API 
+ * dari route handler v1 terbaru kita.
+ */
 export interface LoginResponse {
-  success: boolean;
-  user: LoginUserPayload;
-  error?: string;
+  code: number;
+  success: true;
+  message: string;
+  timestamp: string;
+  application: string;
+  data: JsonApiResource;       // Mengandung type: "users", id, attributes: { name, email, role }
+  included?: JsonApiResource[]; // Mengandung data detail "warehouses" jika ada
 }

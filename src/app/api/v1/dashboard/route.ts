@@ -1,8 +1,8 @@
-// src/app/api/v1/dashboard/route.ts
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 import { prisma } from "@/lib/prisma";
 import { AwbStatus } from "@/generated/prisma";
+import { JsonApiResponse, JsonApiErrorObject } from "@/lib/api-response";
 
 const JWT_SECRET = new TextEncoder().encode(
   process.env.JWT_SECRET || "super-secret-key-inreval-validator-2026"
@@ -10,20 +10,43 @@ const JWT_SECRET = new TextEncoder().encode(
 
 export async function GET(req: NextRequest) {
   try {
-    // 1. Ekstrak dan verifikasi token akses dari cookie
     const accessToken = req.cookies.get("inreval_access_token")?.value;
     if (!accessToken) {
-      return NextResponse.json({ error: "Unauthorized access node" }, { status: 401 });
+      const errorObj: JsonApiErrorObject = {
+        status: "401",
+        title: "Unauthorized",
+        detail: "Authentication token is missing.",
+        code: "MISSING_TOKEN",
+      };
+      return JsonApiResponse.error({ errors: [errorObj], statusCode: 401, message: "Unauthorized" });
     }
 
-    const { payload } = await jwtVerify(accessToken, JWT_SECRET);
-    const warehouseId = (payload.warehouseId as string) || null;
+    let payload;
+    try {
+      const verified = await jwtVerify(accessToken, JWT_SECRET);
+      payload = verified.payload;
+    } catch {
+      const errorObj: JsonApiErrorObject = {
+        status: "401",
+        title: "Unauthorized",
+        detail: "Invalid or expired token.",
+        code: "INVALID_TOKEN",
+      };
+      return JsonApiResponse.error({ errors: [errorObj], statusCode: 401, message: "Unauthorized" });
+    }
 
+    const warehouseId = payload.warehouseId as string | null;
     if (!warehouseId) {
-      return NextResponse.json({ error: "No warehouse station bound to this account" }, { status: 400 });
+      const errorObj: JsonApiErrorObject = {
+        status: "400",
+        title: "Bad Request",
+        detail: "No warehouse bound to this account.",
+        code: "WAREHOUSE_NOT_FOUND",
+      };
+      return JsonApiResponse.error({ errors: [errorObj], statusCode: 400, message: "Bad Request" });
     }
 
-    // 2. Ambil metrik ringkasan status AWB harian secara paralel
+    // Ambil metrik
     const [totalReady, totalDispatched, totalHandedOver, totalCancelled] = await Promise.all([
       prisma.awb.count({ where: { warehouseId, status: AwbStatus.READY_TO_SHIP, deletedAt: null } }),
       prisma.awb.count({ where: { warehouseId, status: AwbStatus.DISPATCH_SCANNED, deletedAt: null } }),
@@ -31,31 +54,33 @@ export async function GET(req: NextRequest) {
       prisma.awb.count({ where: { warehouseId, status: AwbStatus.CANCELLED, deletedAt: null } }),
     ]);
 
-    // 3. Tarik data riwayat manifes serah terima (Handover Batches) terbaru
+    // Recent batches (5)
     const recentBatches = await prisma.handoverBatch.findMany({
       where: { warehouseId },
       take: 5,
-      orderBy: { createdAt: "desc" },
+      orderBy: { handedOverAt: "desc" },
       include: {
-        vendor: { select: { name: true } },
-        dispatcher: { select: { name: true } },
+        vendor: { select: { id: true, name: true } },
+        dispatcher: { select: { id: true, name: true } },
         _count: { select: { items: true } },
       },
     });
 
-    // 4. Ambil aktivitas log pemindaian (ScanLog) teranyar di gudang terkait
+    // Recent scan logs (5)
     const recentLogs = await prisma.scanLog.findMany({
       where: { awb: { warehouseId } },
       take: 5,
       orderBy: { createdAt: "desc" },
       include: {
-        awb: { select: { awbNumber: true } },
-        user: { select: { name: true } },
+        awb: { select: { id: true, awbNumber: true } },
+        user: { select: { id: true, name: true } },
       },
     });
 
-    return NextResponse.json({
-      success: true,
+    const baseUrl = `${req.nextUrl.protocol}//${req.nextUrl.host}`;
+    const selfUrl = `${baseUrl}${req.nextUrl.pathname}`;
+
+    const metaPayload = {
       metrics: {
         readyToShip: totalReady,
         dispatchScanned: totalDispatched,
@@ -63,28 +88,62 @@ export async function GET(req: NextRequest) {
         cancelled: totalCancelled,
         totalProcessed: totalReady + totalDispatched + totalHandedOver + totalCancelled,
       },
-      recentBatches: recentBatches.map(b => ({
-        id: b.id,
-        code: b.handoverCode,
-        courier: b.courierName,
-        plate: b.vehiclePlate,
-        vendor: b.vendor.name,
-        dispatcher: b.dispatcher.name,
-        itemCount: b._count.items,
-        time: b.handedOverAt,
+      recentBatches: recentBatches.map((batch) => ({
+        id: batch.id,
+        handoverCode: batch.handoverCode,
+        courierName: batch.courierName,
+        vehiclePlate: batch.vehiclePlate,
+        handedOverAt: batch.handedOverAt.toISOString(),
+        notes: batch.notes,
+        vendor: {
+          id: batch.vendor.id,
+          name: batch.vendor.name,
+        },
+        dispatcher: {
+          id: batch.dispatcher.id,
+          name: batch.dispatcher.name,
+        },
+        itemCount: batch._count.items,
+        links: {
+          self: `${baseUrl}/api/v1/handover-batches/${batch.id}`,
+        },
       })),
-      recentLogs: recentLogs.map(l => ({
-        id: l.id,
-        awbNumber: l.awb.awbNumber,
-        operator: l.user?.name || "System Automated",
-        actor: l.actor,
-        previousStatus: l.previousStatus,
-        newStatus: l.newStatus,
-        time: l.createdAt,
+      recentLogs: recentLogs.map((log) => ({
+        id: log.id,
+        awbNumber: log.awb.awbNumber,
+        awbId: log.awb.id,
+        operator: log.user?.name || "System",
+        operatorId: log.user?.id || null,
+        actor: log.actor,
+        previousStatus: log.previousStatus,
+        newStatus: log.newStatus,
+        notes: log.notes,
+        createdAt: log.createdAt.toISOString(),
+        links: {
+          self: `${baseUrl}/api/v1/scan-logs/${log.id}`,
+          related: `${baseUrl}/api/v1/awb/${log.awb.id}`,
+        },
       })),
+    };
+
+    const links = {
+      self: selfUrl,
+    };
+
+    return JsonApiResponse.success({
+      meta: metaPayload,
+      links,
+      statusCode: 200,
+      message: "Dashboard data retrieved successfully",
     });
   } catch (error) {
     console.error("Dashboard API Error:", error);
-    return NextResponse.json({ error: "Internal node network disruption" }, { status: 500 });
+    const errorObj: JsonApiErrorObject = {
+      status: "500",
+      title: "Internal Server Error",
+      detail: error instanceof Error ? error.message : "An unexpected error occurred.",
+      code: "INTERNAL_ERROR",
+    };
+    return JsonApiResponse.error({ errors: [errorObj], statusCode: 500, message: "Internal Server Error" });
   }
 }
