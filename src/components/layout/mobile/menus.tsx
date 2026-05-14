@@ -31,7 +31,7 @@ interface MenuSection {
 
 const MENU_SECTIONS: MenuSection[] = [
   {
-    category: "Offline Management",
+    category: "Group Menu 1",
     items: [
       {
         name: "Scan Registrasi",
@@ -50,7 +50,7 @@ const MENU_SECTIONS: MenuSection[] = [
     ]
   },
   {
-    category: "Online Management",
+    category: "Group Menu 2",
     items: [
       {
         name: "Dispatch Handover",
@@ -69,7 +69,7 @@ const MENU_SECTIONS: MenuSection[] = [
     ]
   },
   {
-    category: "Utilitas Stasiun",
+    category: "Group Menu 3",
     items: [
       {
         name: "Riwayat Audit",

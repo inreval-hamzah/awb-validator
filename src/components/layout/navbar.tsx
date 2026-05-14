@@ -4,11 +4,9 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { 
-  LogOut, User, Warehouse, ChevronDown, Menu, X
-} from "lucide-react";
+import { motion } from "framer-motion";
+import { useViewport } from "@/providers/app-provider"; // Menggunakan hook pendeteksi viewport global proyek Anda
+import { LogOut, User, Warehouse, ChevronDown } from "lucide-react";
 import { 
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, 
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger 
@@ -26,11 +24,9 @@ interface NavItem {
 }
 
 export default function Navbar() {
-  const isMobile = useIsMobile();
+  const { isMobile } = useViewport(); // Sinkronisasi deteksi dengan layout global
   const router = useRouter();
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
-  const [activeSubmenu, setActiveSubmenu] = React.useState<string | null>(null);
-  const [isLoading, setIsLoading] = React.useState(true);
+  const [isLoading, setIsLoading] = React.useState<boolean>(true);
 
   // State pengguna riil yang diintegrasikan langsung dengan kembalian JSON:API dari database
   const [userData, setUserData] = React.useState({
@@ -81,7 +77,7 @@ export default function Navbar() {
             permissions: rules
           });
         } else {
-          // Jika tidak terotentikasi, paksa bersihkan sesi dan tendang ke halaman login
+          // Jika tidak terotentikasi, paksa bersihkan sesi dan tendang ke halaman login via middleware proxy
           router.push("/login");
         }
       } catch (err) {
@@ -137,7 +133,6 @@ export default function Navbar() {
     try {
       const res = await fetch("/api/v1/logout", { method: "POST" });
       if (res.ok) {
-        // Hapus token akses di sisi client untuk mencegah siklus rekursif middleware
         document.cookie = "inreval_access_token=; max-age=0; path=/;";
         router.push("/login");
         router.refresh();
@@ -147,22 +142,26 @@ export default function Navbar() {
     }
   };
 
+  // JIKA INPUT VIEWPORT MOBILE AKTIF: Jangan tampilkan Navbar desktop (Layout global yang akan menangani)
+  if (isMobile) return null;
+
   return (
     <motion.nav 
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="sticky top-0 z-50 w-full border-b border-border bg-card/80 backdrop-blur-md px-4 md:px-6 h-16 flex items-center justify-between"
+      className="sticky top-0 z-50 w-full border-b border-border bg-card/80 backdrop-blur-md px-6 h-16 flex items-center justify-between select-none"
     >
       {/* SISI KIRI: Logo & Brand Name */}
       <div className="flex items-center gap-6">
-        <Link href="http://localhost:3000" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
+        {/* Refactor: Menggunakan rute relatif dinamis aman produksi */}
+        <Link href="/" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
           <Image 
             src="/inreval.webp" 
             alt="Inreval Logo" 
             width={32} 
             height={32} 
-            className="rounded-lg object-cover"
+            className="rounded-lg object-cover shadow-2xs"
             priority
           />
           <span className="text-base font-black tracking-tight text-foreground whitespace-nowrap">
@@ -170,8 +169,8 @@ export default function Navbar() {
           </span>
         </Link>
 
-        {/* Indikator Gudang Aktif dari Database (Sembunyikan saat Loading / Mobile View) */}
-        {!isMobile && !isLoading && (
+        {/* Indikator Gudang Aktif dari Database */}
+        {!isLoading && (
           <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-muted/60 border border-border/80 text-xs font-medium text-muted-foreground">
             <Warehouse className="h-3.5 w-3.5 text-primary" />
             <span>Station:</span>
@@ -180,144 +179,71 @@ export default function Navbar() {
         )}
       </div>
 
-      {/* SISI TENGAH: Menu Navigasi Sesuai Role & Permission (Hanya Desktop View) */}
-      {!isMobile && (
-        <div className="hidden md:flex items-center gap-1">
-          {filteredNavigation.map((item, idx) => (
-            <div key={idx} className="relative">
-              {item.href ? (
-                <Link href={item.href}>
-                  <Button variant="ghost" className="text-sm font-medium px-3 h-9 text-muted-foreground hover:text-foreground">
-                    {item.label}
+      {/* SISI TENGAH: Menu Navigasi Sesuai Role & Permission */}
+      <div className="flex items-center gap-1">
+        {filteredNavigation.map((item, idx) => (
+          <div key={idx} className="relative">
+            {item.href ? (
+              <Link href={item.href}>
+                <Button variant="ghost" className="text-sm font-medium px-3 h-9 text-muted-foreground hover:text-foreground cursor-pointer rounded-lg">
+                  {item.label}
+                </Button>
+              </Link>
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="text-sm font-medium px-3 h-9 text-muted-foreground hover:text-foreground gap-1 cursor-pointer rounded-lg focus-visible:ring-0">
+                    {item.label} <ChevronDown className="h-3 w-3" />
                   </Button>
-                </Link>
-              ) : (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="text-sm font-medium px-3 h-9 text-muted-foreground hover:text-foreground gap-1">
-                      {item.label} <ChevronDown className="h-3 w-3" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48 bg-card border border-border mt-1">
-                    {item.children?.filter(child => userData.permissions.includes(child.permission)).map((child, cIdx) => (
-                      <DropdownMenuItem key={cIdx} asChild className="focus:bg-muted cursor-pointer text-foreground">
-                        <Link href={child.href}>{child.label}</Link>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-48 bg-card border border-border mt-1 rounded-xl shadow-md">
+                  {item.children?.filter(child => userData.permissions.includes(child.permission)).map((child, cIdx) => (
+                    <DropdownMenuItem key={cIdx} asChild className="focus:bg-muted cursor-pointer text-foreground text-xs rounded-lg font-medium py-2">
+                      <Link href={child.href}>{child.label}</Link>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        ))}
+      </div>
 
-      {/* SISI KANAN: User Profile & Mobile Drawer Menu Toggle */}
+      {/* SISI KANAN: User Profile & Tema Pengubah */}
       <div className="flex items-center gap-2">
         <ModeChanger />
+        
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="flex items-center gap-2 p-1.5 h-auto hover:bg-muted/80 rounded-full focus-visible:ring-0">
+            <Button variant="ghost" className="flex items-center gap-2 p-1.5 h-auto hover:bg-muted/80 rounded-full focus-visible:ring-0 cursor-pointer">
               <Avatar className="h-8 w-8 border border-border">
                 <AvatarFallback className="bg-primary/5 text-primary text-xs font-bold">
                   {userData.fallback}
                 </AvatarFallback>
               </Avatar>
-              {!isMobile && (
-                <div className="hidden md:flex flex-col items-start text-left leading-none pr-1">
-                  <span className="text-xs font-bold text-foreground max-w-[120px] truncate">{userData.name}</span>
-                  <span className="text-[10px] text-muted-foreground mt-0.5 capitalize">{userData.roleName.toLowerCase()}</span>
-                </div>
-              )}
-              {!isMobile && <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+              <div className="flex flex-col items-start text-left leading-none pr-1">
+                <span className="text-xs font-bold text-foreground max-w-[120px] truncate">{userData.name}</span>
+                <span className="text-[10px] text-muted-foreground mt-0.5 capitalize">{userData.roleName.toLowerCase()}</span>
+              </div>
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52 bg-card border border-border mt-1">
-            <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">My Account</DropdownMenuLabel>
+          <DropdownMenuContent align="end" className="w-52 bg-card border border-border mt-1 rounded-xl shadow-md">
+            <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/80 py-2">My Account</DropdownMenuLabel>
             <DropdownMenuSeparator className="bg-border/60" />
-            <DropdownMenuItem asChild className="gap-2 text-sm text-foreground focus:bg-muted cursor-pointer">
-              <Link href="http://localhost:3000/profile">
-                <User className="h-4 w-4" /> Profile
+            {/* Refactor: Menggunakan rute relatif dinamis aman produksi */}
+            <DropdownMenuItem asChild className="gap-2 text-xs font-medium text-foreground focus:bg-muted cursor-pointer rounded-lg py-2">
+              <Link href="/profile">
+                <User className="h-3.5 w-3.5 text-muted-foreground" /> Profile Saya
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator className="bg-border/60" />
-            <DropdownMenuItem onClick={handleLogout} className="gap-2 text-sm text-destructive focus:bg-destructive/10 cursor-pointer font-medium">
-              <LogOut className="h-4 w-4" /> Logout
+            <DropdownMenuItem onClick={handleLogout} className="gap-2 text-xs text-destructive focus:bg-destructive/10 cursor-pointer font-bold rounded-lg py-2">
+              <LogOut className="h-3.5 w-3.5" /> Keluar Sesi
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-
-        {/* Tombol Pemicu Menu Hamburger (Hanya Tampil di Mobile View) */}
-        {isMobile && (
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)} 
-            className="text-foreground hover:bg-muted"
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </Button>
-        )}
       </div>
-
-      {/* MOBILE INTERFACE: Animasi Dropdown Drawer Menu (Hanya Mobile View) */}
-      <AnimatePresence>
-        {isMobile && mobileMenuOpen && (
-          <motion.div 
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2 }}
-            className="absolute top-16 left-0 w-full bg-card border-b border-border shadow-xl px-4 py-4 flex flex-col gap-3 overflow-hidden z-40"
-          >
-            {/* Tampilkan Informasi Stasiun Gudang Pengguna di Versi Mobile */}
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted border border-border/80 text-xs font-medium text-muted-foreground mb-1">
-              <Warehouse className="h-4 w-4 text-primary" />
-              <span>Active Hub Station:</span>
-              <span className="font-mono font-bold text-foreground ml-auto">{userData.stationCode}</span>
-            </div>
-
-            {/* Render List Menu Mobile Terfilter Sesuai Hak Akses */}
-            {filteredNavigation.map((item, idx) => (
-              <div key={idx} className="flex flex-col border-b border-border/40 pb-2 last:border-none last:pb-0">
-                {item.href ? (
-                  <Link 
-                    href={item.href} 
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="text-sm font-semibold py-1.5 text-foreground hover:text-primary transition-colors"
-                  >
-                    {item.label}
-                  </Link>
-                ) : (
-                  <div>
-                    <button 
-                      onClick={() => setActiveSubmenu(activeSubmenu === item.label ? null : item.label)}
-                      className="w-full flex items-center justify-between text-sm font-semibold py-1.5 text-foreground"
-                    >
-                      <span>{item.label}</span>
-                      <ChevronDown className={`h-4 w-4 transform transition-transform duration-200 ${activeSubmenu === item.label ? "rotate-180" : ""}`} />
-                    </button>
-                    {activeSubmenu === item.label && (
-                      <div className="flex flex-col pl-4 mt-1 bg-muted/40 rounded-lg p-1 gap-1">
-                        {item.children?.filter(child => userData.permissions.includes(child.permission)).map((child, cIdx) => (
-                          <Link
-                            key={cIdx}
-                            href={child.href}
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="text-xs py-2 text-muted-foreground hover:text-foreground transition-colors"
-                          >
-                            {child.label}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
     </motion.nav>
   );
 }
