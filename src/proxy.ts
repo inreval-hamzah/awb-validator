@@ -8,7 +8,8 @@ const JWT_SECRET = new TextEncoder().encode(
 );
 
 /**
- * Handler Proxy Global Next.js v16 untuk Proteksi Rute Operasional Logistik
+ * Handler Proxy Global Next.js v15/v16 untuk Proteksi Rute Operasional Logistik
+ * Menghilangkan flicker dengan validasi server-side penuh sebelum render halaman.
  */
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -16,18 +17,21 @@ export async function proxy(req: NextRequest) {
   // Mengambil token otentikasi dari cookie browser operator
   const accessToken = req.cookies.get("inreval_access_token")?.value;
 
-  // 1. Daftar rute operasi logistik, data master, dan panel profil yang wajib dilindungi
+  // 1. Tambahkan rute akar "/" ke dalam proteksi wajib jika ditujukan sebagai area operasional internal
   const isProtectedPath = 
+    pathname === "/" ||
     pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/audits") ||
-    pathname.startsWith("/users") ||
-    pathname.startsWith("/vendors") ||
-    pathname.startsWith("/warehouses") ||
+    pathname.startsWith("/awb-registration") ||
+    pathname.startsWith("/awb-search") ||
+    pathname.startsWith("/dispatch") ||
+    pathname.startsWith("/manifest-check") ||
+    pathname.startsWith("/audit-logs") ||
+    pathname.startsWith("/settings") ||
     pathname.startsWith("/profile");
 
   if (isProtectedPath) {
     if (!accessToken) {
-      // Alihkan paksa kurir/operator ke halaman login jika token kosong
+      // PERBAIKAN FLICKER: Alihkan instan tanpa mengirim data halaman ke client
       const loginUrl = new URL("/login", req.url);
       return NextResponse.redirect(loginUrl);
     }
@@ -37,7 +41,7 @@ export async function proxy(req: NextRequest) {
       await jwtVerify(accessToken, JWT_SECRET);
       return NextResponse.next();
     } catch (error) {
-      // Jika token terindikasi manipulatif atau kedaluwarsa, bersihkan dan tendang ke halaman login
+      // Jika token rusak atau kedaluwarsa, bersihkan kuki langsung dari server dan tendang ke login
       const loginUrl = new URL("/login", req.url);
       loginUrl.searchParams.set("reason", "session_expired");
       
@@ -47,13 +51,16 @@ export async function proxy(req: NextRequest) {
     }
   }
 
-  // 2. Proteksi Ganda: Jika sesi masih aktif, dilarang mengakses kembali form login secara manual
+  // 2. Proteksi Balik: Jika sesi masih aktif & valid, dilarang mengakses form login
   if (pathname === "/login" && accessToken) {
     try {
       await jwtVerify(accessToken, JWT_SECRET);
       return NextResponse.redirect(new URL("/dashboard", req.url));
     } catch {
-      // Abaikan jika token rusak, biarkan operator melihat form login baru
+      // Jika token rusak saat di-login, bersihkan kuki agar form login bersih tanpa gangguan loop
+      const response = NextResponse.next();
+      response.cookies.delete("inreval_access_token");
+      return response;
     }
   }
 
@@ -66,10 +73,10 @@ export async function proxy(req: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Cocokkan semua jalur permintaan kecuali untuk:
-     * - File statis internal Next.js (_next/static, _next/image)
-     * - File manifest, aset favicon, ikon apple, dan OG branding image
+     * Cocokkan semua jalur permintaan termasuk root "/" kecuali untuk:
+     * - File statis internal Next.js (_next/static, _next/image, chunk berkas)
+     * - File manifest, aset favicon, berkas aset gambar logo .webp/.png
      */
-    "/((?!_next/static|_next/image|favicon.ico|site.webmanifest|og-image.png).*)",
+    "/((?!_next/static|_next/image|favicon.ico|site.webmanifest|og-image.png|inreval.webp|logo-text.png).*)",
   ],
 };

@@ -38,12 +38,19 @@ const cardVariants = {
 export default function WelcomePage() {
   const { isMobile } = useViewport();
 
+  // Solusi ESLint: Lazy-initialization status login aman dari SSR & Hydration Error
+  const [isLoggedIn, setIsLoggedIn] = React.useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return document.cookie.split(";").some((item) => item.trim().startsWith("inreval_access_token="));
+  });
+
   // ==========================================
-  // 📱 1. TAMPILAN MOBILE: Minimalis & Middle-Center
+  // 📱 1. TAMPILAN MOBILE: Minimalis, Middle-Center, Bebas Blokade Klik
   // ==========================================
   if (isMobile) {
     return (
-      <div className="relative flex h-[calc(100vh-120px)] w-full flex-col items-center justify-center overflow-hidden bg-background antialiased select-none">
+      /* Ditambahkan relative z-10 untuk menaikkan lapisan di atas backdrop saat tertutup */
+      <div className="relative z-10 flex h-[calc(100vh-120px)] w-full flex-col items-center justify-center overflow-hidden bg-background antialiased select-none">
         {/* Background Grid Pattern halus khusus mobile */}
         <div className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,rgba(120,120,120,0.02)_1px,transparent_1px),linear-gradient(to_bottom,rgba(120,120,120,0.02)_1px,transparent_1px)] bg-size-[20px_20px] mask-[radial-gradient(circle_at_center,#000_60%,transparent_100%)]" />
         <div className="absolute h-64 w-64 rounded-full bg-primary/5 blur-3xl animate-pulse" />
@@ -53,7 +60,7 @@ export default function WelcomePage() {
           initial={{ opacity: 0, scale: 0.92, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ type: "spring", stiffness: 200, damping: 20 }}
-          className="flex flex-col items-center text-center max-w-xs space-y-6"
+          className="flex flex-col items-center text-center max-w-xs space-y-6 relative z-20"
         >
           {/* Wadah Logo Inreval */}
           <div className="relative p-1 rounded-3xl bg-linear-to-b from-primary/10 to-transparent border border-primary/20 shadow-md">
@@ -78,12 +85,13 @@ export default function WelcomePage() {
           </div>
 
           {/* Tombol Aksi Masuk Dashboard Mobile */}
+          {/* Menggunakan validasi penunjuk rute dinamis sesuai kondisi otentikasi kuki */}
           <div className="w-full pt-2">
             <Link
-              href="/dashboard"
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-xs font-bold text-primary-foreground shadow-sm transition-all active:scale-95 hover:bg-primary/90"
+              href={isLoggedIn ? "/dashboard" : "/login"}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-xs font-bold text-primary-foreground shadow-sm transition-all active:scale-95 hover:bg-primary/90 cursor-pointer relative z-30"
             >
-              Masuk Dashboard
+              {isLoggedIn ? "Masuk Dashboard" : "Masuk Sesi Operasional"}
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -93,7 +101,7 @@ export default function WelcomePage() {
   }
 
   // ==========================================
-  // 💻 2. TAMPILAN DESKTOP UTUH (Tanpa Double Header/Footer)
+  // 💻 2. TAMPILAN DESKTOP UTUH (Komponen Statistik & Scanner Lengkap)
   // ==========================================
   return (
     <div className="w-full space-y-16 py-6 antialiased selection:bg-primary selection:text-primary-foreground">
@@ -163,7 +171,7 @@ export default function WelcomePage() {
           </div>
         </motion.div>
 
-        {/* Sisi Kanan: Scanner Simulation Card (Dengan Animasi Scanner Laser & Hover Glow) */}
+        {/* Sisi Kanan: Scanner Simulation Card */}
         <motion.div 
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -172,14 +180,13 @@ export default function WelcomePage() {
         >
           <div className="group relative w-full max-w-95 overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-xl transition-all duration-300 hover:shadow-2xl">
             
-            {/* Animasi Garis Laser Pemindai Menggunakan Framer Motion */}
+            {/* Animasi Garis Laser Pemindai */}
             <motion.div 
-              animate={{ y: [0, 360, 0] }}
+              animate={{ y: [0, 310, 0] }}
               transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
               className="pointer-events-none absolute left-0 z-10 h-0.5 w-full bg-rose-500 opacity-80 shadow-[0_0_12px_4px_#f43f5e]"
             />
 
-            {/* Efek Gradasi Pencahayaan Atas */}
             <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-linear-to-b from-rose-500/4 to-transparent" />
 
             {/* Struktur Atas Mockup */}
