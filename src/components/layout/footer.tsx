@@ -1,15 +1,12 @@
 export default function Footer() {
   return (
-    <footer className="w-full border-t border-border/40 bg-card/20 py-5 mt-auto backdrop-blur-xs text-center">
-      <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-muted-foreground">
-        <div>
-          &copy; {new Date().getFullYear()} <span className="font-semibold text-foreground">Inreval Operations</span>. All rights reserved.
+    <footer className="sticky bottom-0 z-40 border-t border-border/40 bg-background shrink-0">
+      <div className="flex w-full px-4 md:px-6 antialiased h-14 items-center justify-between text-xs text-muted-foreground">
+        <div className="flex items-center gap-1.5 font-bold text-foreground">
+          <span>AWB</span> <span className="text-primary font-normal">Validator</span>
+          <span className="text-[10px] text-muted-foreground font-normal border-l border-border pl-2">© {new Date().getFullYear()} Inreval</span>
         </div>
-        <div className="flex items-center gap-4 font-mono">
-          <span>Sys-Ver: <span className="text-foreground font-bold">1.0.0-Live</span></span>
-          <span className="hidden sm:inline text-border/80">|</span>
-          <span>Node Execution: <span className="text-emerald-500 font-bold">Secure ACID Sync</span></span>
-        </div>
+        <p className="hidden sm:block text-[11px] font-medium">Sistem validasi operasional & handover logistik hub cerdas.</p>
       </div>
     </footer>
   );

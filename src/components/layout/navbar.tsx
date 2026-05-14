@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ModeChanger } from "../utils/mode-changer";
 
 // Definisikan tipe skema menu data navigasi
 interface NavItem {
@@ -213,6 +214,7 @@ export default function Navbar() {
 
       {/* SISI KANAN: User Profile & Mobile Drawer Menu Toggle */}
       <div className="flex items-center gap-2">
+        <ModeChanger />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="flex items-center gap-2 p-1.5 h-auto hover:bg-muted/80 rounded-full focus-visible:ring-0">

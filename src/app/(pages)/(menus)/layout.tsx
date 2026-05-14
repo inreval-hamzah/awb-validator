@@ -10,22 +10,20 @@ interface MenusLayoutProps {
 export default function MenusLayout({ children }: MenusLayoutProps) {
   return (
     <div className="relative flex min-h-screen flex-col bg-background">
-      {/* 1. Bar Navigasi Atas Global */}
       <Navbar />
 
-      {/* 2. Kontainer Area Kerja Utama (Main Workspace Node) */}
-      <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6 lg:p-8 space-y-6">
-        {/* Menggunakan Suspense untuk mengamankan rendering proses asinkronus komponen halaman internal */}
+      {/* Menghapus max-w-7xl, mx-auto, dan padding agar fluid */}
+      <main className="flex-1 w-full px-4 py-4 md:px-6 md:py-6">
         <Suspense fallback={<LayoutSegmentFallback />}>
           {children}
         </Suspense>
       </main>
 
-      {/* 3. Catatan Kaki Global */}
       <Footer />
     </div>
   );
 }
+
 
 /**
  * Komponen Fallback Representatif Saat Segment Halaman Berpindah.

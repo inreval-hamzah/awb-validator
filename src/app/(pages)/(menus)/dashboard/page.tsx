@@ -3,14 +3,10 @@ import DesktopDashboard from "./_components/desktop";
 import MobileDashboard from "./_components/mobile";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata = {
-  title: "Operations Control Center | AWB Validator",
-  description: "Real-time dashboard for warehouse AWB validator monitoring and logistics telemetry.",
-};
-
 export default function DashboardPage() {
   return (
-    <main className="w-full max-w-7xl mx-auto p-4 md:p-6 space-y-6 antialiased">
+    /* REFACTOR: Mengubah <main> menjadi <div> & menghapus class kontainer ganda */
+    <div className=" antialiased">
       <Suspense fallback={<GlobalDashboardFallback />}>
         {/* Konten Desktop: Diaktifkan lewat instruksi utilitas kelas 'hidden lg:block' */}
         <DesktopDashboard />
@@ -18,7 +14,7 @@ export default function DashboardPage() {
         {/* Konten Mobile: Diaktifkan lewat instruksi utilitas kelas 'lg:hidden' */}
         <MobileDashboard />
       </Suspense>
-    </main>
+    </div>
   );
 }
 
@@ -28,7 +24,7 @@ export default function DashboardPage() {
  */
 function GlobalDashboardFallback() {
   return (
-    <div className="w-full space-y-6 animate-pulse">
+    <div className=" space-y-6 animate-pulse">
       <div className="flex justify-between items-center">
         <div className="space-y-2">
           <Skeleton className="h-7 w-48 bg-muted/60" />

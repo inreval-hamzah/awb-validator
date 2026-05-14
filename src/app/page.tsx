@@ -13,6 +13,7 @@ import {
   Truck,
   Warehouse,
 } from "lucide-react";
+import { ModeChanger } from "@/components/utils/mode-changer";
 
 // Variasi animasi stagger untuk kontainer kartu fitur bawah
 const containerVariants = {
@@ -71,7 +72,7 @@ export default function WelcomePage() {
 
       {/* 1. STICKY HEADER */}
       <header className="sticky top-0 z-50 border-b border-border/50 bg-background/70 backdrop-blur-xl shrink-0">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
+        <div className="flex h-16 w-full px-4 md:px-6 antialiased items-center justify-between">
           <motion.div
             initial={{ opacity: 0, x: -15 }}
             animate={{ opacity: 1, x: 0 }}
@@ -100,6 +101,7 @@ export default function WelcomePage() {
             animate={{ opacity: 1, x: 0 }}
             className="flex items-center gap-2.5"
           >
+            <ModeChanger />
             {!authChecked ? (
               // Skeleton placeholder agar tidak flash tombol
               <div className="h-9 w-20 animate-pulse rounded-xl bg-muted" />
@@ -128,16 +130,16 @@ export default function WelcomePage() {
         </div>
       </header>
 
-      {/* 2. DYNAMIC WORKSPACE (Fit-to-Page Layout Area) */}
-      <main className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-6 lg:py-0 overflow-hidden">
-        <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-12">
+      {/* 2. DYNAMIC WORKSPACE (Fit-to-Page Layout Area) – sekarang dipusatkan */}
+      <main className="mx-auto flex w-full max-w-7xl flex-1 items-center justify-center px-6 py-6 lg:py-0 overflow-hidden">
+        <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:justify-center">
 
-          {/* Sisi Kiri: Hero Meta Content */}
+          {/* Sisi Kiri: Hero Meta Content (dengan offset agar lebih ke tengah) */}
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="flex flex-col space-y-5 text-center lg:col-span-7 lg:text-left"
+            className="flex flex-col space-y-5 text-center lg:col-span-6 lg:col-start-2 lg:text-left"
           >
             <div className="inline-flex items-center gap-2 self-center rounded-full border border-border bg-secondary px-3 py-1 text-[11px] font-bold text-secondary-foreground lg:self-start shadow-2xs">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
@@ -196,7 +198,7 @@ export default function WelcomePage() {
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.1 }}
-            className="flex items-center justify-center lg:col-span-5"
+            className="flex items-center justify-center lg:col-span-4"
           >
             <div className="group relative w-full max-w-95 overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-xl transition-all duration-300 hover:shadow-2xl">
 
@@ -296,10 +298,10 @@ export default function WelcomePage() {
 
       {/* 4. STICKY FOOTER */}
       <footer className="sticky bottom-0 z-40 border-t border-border/40 bg-background shrink-0">
-        <div className="mx-auto flex max-w-7xl h-14 items-center justify-between px-6 text-xs text-muted-foreground">
+        <div className="flex w-full px-4 md:px-6 antialiased h-14 items-center justify-between text-xs text-muted-foreground">
           <div className="flex items-center gap-1.5 font-bold text-foreground">
             <span>AWB</span> <span className="text-primary font-normal">Validator</span>
-            <span className="text-[10px] text-muted-foreground font-normal border-l border-border pl-2">© {new Date().getFullYear()} Inreval Team</span>
+            <span className="text-[10px] text-muted-foreground font-normal border-l border-border pl-2">© {new Date().getFullYear()} Inreval</span>
           </div>
           <p className="hidden sm:block text-[11px] font-medium">Sistem validasi operasional & handover logistik hub cerdas.</p>
         </div>
