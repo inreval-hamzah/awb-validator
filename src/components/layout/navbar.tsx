@@ -7,9 +7,9 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useViewport } from "@/providers/app-provider"; // Menggunakan hook pendeteksi viewport global proyek Anda
 import { LogOut, User, Warehouse, ChevronDown } from "lucide-react";
-import { 
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, 
-  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger 
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ export default function Navbar() {
         const res = await fetch("/api/v1/me", { method: "GET" });
         if (res.ok) {
           const json = await res.json();
-          
+
           // Parsing data primer dari atribut JSON:API
           const userAttributes = json.data.attributes;
           const userRole = userAttributes.role; // SUPER_ADMIN, ADMIN, DISPATCHER
@@ -65,8 +65,8 @@ export default function Navbar() {
 
           // Konstruksi inisial nama untuk Avatar Fallback (contoh: Amir Hamzah -> AH)
           const nameParts = userAttributes.name.trim().split(" ");
-          const fallbackLetters = nameParts.length > 1 
-            ? `${nameParts[0][0]}${nameParts[1][0]}` 
+          const fallbackLetters = nameParts.length > 1
+            ? `${nameParts[0][0]}${nameParts[1][0]}`
             : `${nameParts[0][0] || "U"}`;
 
           setUserData({
@@ -92,10 +92,10 @@ export default function Navbar() {
 
   // Skema menu dinamis tengah berdasarkan rancangan operasional logistik AWB Validator
   const navigationConfig: NavItem[] = [
-    { 
-      label: "Dashboard", 
-      href: "/dashboard", 
-      permission: "dashboard" 
+    {
+      label: "Dashboard",
+      href: "/dashboard",
+      permission: "dashboard"
     },
     {
       label: "Master",
@@ -110,8 +110,9 @@ export default function Navbar() {
       label: "Operational",
       permission: "operational",
       children: [
-        { label: "AWB Validation", href: "/operational/awb-validation", permission: "operational:awb-validation" },
-        { label: "Handover Manifests", href: "/operational/manifests", permission: "operational:manifests" },
+        { label: "AWB Registration", href: "/awb-registration", permission: "operational:awb-validation" },
+        { label: "Dispatch", href: "/dispatch", permission: "operational:manifests" },
+        { label: "Manifests", href: "/manifest", permission: "operational:manifests" },
       ]
     }
   ];
@@ -146,7 +147,7 @@ export default function Navbar() {
   if (isMobile) return null;
 
   return (
-    <motion.nav 
+    <motion.nav
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
@@ -156,11 +157,11 @@ export default function Navbar() {
       <div className="flex items-center gap-6">
         {/* Refactor: Menggunakan rute relatif dinamis aman produksi */}
         <Link href="/" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
-          <Image 
-            src="/inreval.webp" 
-            alt="Inreval Logo" 
-            width={32} 
-            height={32} 
+          <Image
+            src="/inreval.webp"
+            alt="Inreval Logo"
+            width={32}
+            height={32}
             className="rounded-lg object-cover shadow-2xs"
             priority
           />
@@ -212,7 +213,7 @@ export default function Navbar() {
       {/* SISI KANAN: User Profile & Tema Pengubah */}
       <div className="flex items-center gap-2">
         <ModeChanger />
-        
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="flex items-center gap-2 p-1.5 h-auto hover:bg-muted/80 rounded-full focus-visible:ring-0 cursor-pointer">

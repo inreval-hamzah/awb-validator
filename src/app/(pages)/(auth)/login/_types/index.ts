@@ -18,6 +18,14 @@ export const loginSchema = z.object({
 
 export type LoginCredentials = z.infer<typeof loginSchema>;
 
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .min(1, { message: "Email is required" })
+    .email({ message: "Invalid email address format" }),
+});
+
+export type ForgotPasswordCredentials = z.infer<typeof forgotPasswordSchema>;
 /**
  * Interface Kustom hasil ekstraksi (flattening) JSON:API 
  * yang siap dipakai secara bersih di dalam state management / UI komponen.

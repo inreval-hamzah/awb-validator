@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useForgotPassword } from "../_hooks/use-forgot-password";
 
 interface ForgotPasswordModalProps {
   isOpen: boolean;
@@ -13,36 +12,13 @@ interface ForgotPasswordModalProps {
 }
 
 export function ForgotPasswordModal({ isOpen, onClose }: ForgotPasswordModalProps) {
-  const [email, setEmail] = useState("");
-  const [isSending, setIsSending] = useState(false);
-
-  const handleResetSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-
-    setIsSending(true);
-    try {
-      // Simulasi panggilan endpoint API/v1/auth/forgot-password
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      
-      toast.success("Reset Link Dispatched", {
-        description: `Instructions have been transmitted to ${email}.`,
-      });
-      setEmail("");
-      onClose(false);
-    } catch {
-      toast.error("Transmission Error", {
-        description: "Failed to connect to gateway services.",
-      });
-    } finally {
-      setIsSending(false);
-    }
-  };
+  const { form, onSubmit, isSending } = useForgotPassword(() => onClose(false));
+  const email = form.watch("email");
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[420px] bg-card border border-border">
-        <form onSubmit={handleResetSubmit}>
+        <form onSubmit={onSubmit}>
           <DialogHeader className="space-y-2">
             <DialogTitle className="text-xl font-bold tracking-tight text-foreground">
               Recover Operator Account
@@ -60,13 +36,14 @@ export function ForgotPasswordModal({ isOpen, onClose }: ForgotPasswordModalProp
               <Input
                 id="reset-email"
                 type="email"
-                required
                 disabled={isSending}
                 placeholder="operator@inreval.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                {...form.register("email")}
                 className="bg-background border-border text-foreground focus-visible:ring-primary"
               />
+              {form.formState.errors.email && (
+                <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+              )}
             </div>
           </div>
 

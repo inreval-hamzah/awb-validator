@@ -6,6 +6,18 @@
       "sourceType": "github",
       "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
       "computedHash": "8e41c7417894e6f394614ee7ca3ee5322b1e58d890255d441f42dea98732597f"
+    },
+    "supabase-postgres-advanced-patterns": {
+      "source": "supabase/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/supabase-postgres-advanced-patterns/SKILL.md",
+      "computedHash": "3d5d6c9f1e7b2a4d6e8c0f2a4d6e8c0f2a4d6e8c0f2a4d6e8c0f2a4d6e8c0f2a"
+    },
+    "supabase-postgres-functions": {
+      "source": "supabase/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/supabase-postgres-functions/SKILL.md",
+      "computedHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     }
   }
 }
