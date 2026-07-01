@@ -1,6 +1,6 @@
 # Standar Pengembangan Fitur (Menu)
 
-Dokumen ini berfungsi sebagai "kontrak" arsitektur untuk menjaga konsistensi kode, kemudahan *maintenance*, dan performa aplikasi, khususnya dalam konte konteks Next.js dan optimasi untuk perangkat **Zebra TC-26**.
+Dokumen ini berfungsi sebagai "kontrak" arsitektur untuk menjaga konsistensi kode, kemudahan *maintenance*, dan performa aplikasi, khususnya dalam konteks Next.js dan optimasi untuk perangkat **Zebra TC-26**.
 
 ## 1. Struktur Direktori (Colocation Pattern)
 
