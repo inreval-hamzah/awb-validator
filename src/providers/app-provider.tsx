@@ -7,50 +7,39 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
 
-// 1. Buat Context khusus untuk mendistribusikan status viewport secara global
-const ViewportContext = React.createContext<{ isMobile: boolean }>({ isMobile: false });
+// Context Global
+const AppContext = React.createContext<{ 
+  isMobile: boolean; 
+  isBlurred: boolean; 
+  setIsBlurred: (val: boolean) => void;
+} | undefined>(undefined);
 
-export const useViewport = () => React.useContext(ViewportContext);
+export const useApp = () => {
+  const context = React.useContext(AppContext);
+  if (!context) throw new Error("useApp must be used within AppProvider");
+  return context;
+};
 
-interface AppProviderProps {
-  children: React.ReactNode;
-}
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [queryClient] = React.useState(() => new QueryClient({
+    defaultOptions: {
+      queries: { staleTime: 1000 * 60 * 5, gcTime: 1000 * 60 * 10, refetchOnWindowFocus: false, retry: 1 },
+    },
+  }));
 
-export function AppProvider({ children }: AppProviderProps) {
-  // 2. Inisialisasi QueryClient yang aman dari risiko re-instantiation pada Next.js Client Rendering
-  const [queryClient] = React.useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 1000 * 60 * 5, // Cache default dianggap segar selama 5 menit
-            gcTime: 1000 * 60 * 10,    // Garbage collection menghapus cache mati setelah 10 menit
-            refetchOnWindowFocus: false, // Mencegah refetch agresif saat tab berganti fokus
-            retry: 1, // Batas maksimal mencoba ulang jika request gagal
-          },
-        },
-      })
-  );
-
-  // 3. Panggil hook pendeteksi breakpoint dari shadcn secara tunggal di root level
   const isMobile = useIsMobile();
+  const [isBlurred, setIsBlurred] = React.useState(false);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ViewportContext.Provider value={{ isMobile }}>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
+      <AppContext.Provider value={{ isMobile, isBlurred, setIsBlurred }}>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider delayDuration={150}>
             {children}
-            {/* Toaster diaktifkan di sini agar bisa dipanggil dari pages manapun */}
             <Toaster position="top-right" richColors closeButton />
           </TooltipProvider>
         </ThemeProvider>
-      </ViewportContext.Provider>
+      </AppContext.Provider>
     </QueryClientProvider>
   );
 }

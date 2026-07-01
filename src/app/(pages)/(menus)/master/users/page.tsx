@@ -1,158 +1,114 @@
 "use client";
 
-import { useState } from "react";
-import { Users, UserCheck, UserX, Shield } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import * as React from "react";
+import { Users, UserCheck, UserX } from "lucide-react";
+
+// Components
 import Header from "@/components/main/header";
-import Stats, { StatItem } from "@/components/main/stats";
-import Filter, { FilterOption } from "@/components/main/filter";
-import { Datatable } from "@/components/main/datatable";
-import { useUsers, USERS_QUERY_KEY } from "./_hooks/use-users";
-import { getUserColumns } from "./_components/columns";
-import { UserFlat } from "./_types";
+import Stats from "@/components/main/stats";
+import Filter from "@/components/main/filter";
+import { UserTable } from "./_components/desktop";
 import { UserFormModal } from "./_modals/user-form-modal";
-import { UserStatusModal } from "./_modals/user-status-modal";
-import { USER_ROLE_OPTIONS } from "./_constants";
-import { UserRole } from "@/generated/prisma";
 
-// Filter options mengikuti kontrak Filter component (value "ALL" = semua)
-const STATUS_FILTER_OPTIONS: FilterOption[] = [
-  { value: "true", label: "Aktif" },
-  { value: "false", label: "Nonaktif" },
-];
-
-const ROLE_FILTER_OPTIONS: FilterOption[] = USER_ROLE_OPTIONS.map((opt) => ({
-  value: opt.value,
-  label: opt.label,
-}));
+// Hooks & Constants
+import { useUsers } from "./_hooks/use-users";
+import { USER_ROLE_FILTERS, USER_STATUS_FILTERS } from "./_constants/users.constants";
+import { User } from "./_types/users.types";
 
 export default function UsersPage() {
-  const queryClient = useQueryClient();
-
-  const {
-    users,
-    meta,
-    isLoading,
-    page,
-    pageSize,
-    setPage,
-    setPageSize,
-    onSearchChange,
-    roleFilter,
-    onRoleFilterChange,
-    statusFilter,
-    onStatusFilterChange,
-    onReset,
+  const { 
+    data, 
+    meta, 
+    isLoading, 
+    filters, 
+    updateFilters, 
+    setPage, 
+    setLimit, 
+    refetch 
   } = useUsers();
 
-  const [selectedUser, setSelectedUser] = useState<UserFlat | null>(null);
-  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
-  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
+  const [showFilter, setShowFilter] = React.useState(false);
+  const [isModalOpen, setIsModalOpen] = React.useState(false);
+  const [selectedUser, setSelectedUser] = React.useState<User | null>(null);
 
-  const handleAdd = () => {
+  // Handlers
+  const handleOpenAdd = () => {
     setSelectedUser(null);
-    setIsFormModalOpen(true);
+    setIsModalOpen(true);
   };
 
-  const handleEdit = (user: UserFlat) => {
+  const handleOpenEdit = (user: User) => {
     setSelectedUser(user);
-    setIsFormModalOpen(true);
+    setIsModalOpen(true);
   };
 
-  const handleToggleStatus = (user: UserFlat) => {
-    setSelectedUser(user);
-    setIsStatusModalOpen(true);
+  const handleModalSuccess = () => {
+    refetch();
+    setIsModalOpen(false);
   };
 
-  const handleRefresh = () => {
-    queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
-  };
-
-  const columns = getUserColumns({ onEdit: handleEdit, onToggleStatus: handleToggleStatus });
-
-  // Stat cards dihitung dari data yang ada
-  const totalUsers = meta?.totalCount ?? 0;
-  const activeUsers = users.filter((u) => u.isActive).length;
-  const inactiveUsers = users.filter((u) => !u.isActive).length;
-  const adminCount = users.filter(
-    (u) => u.role === UserRole.ADMIN || u.role === UserRole.SUPER_ADMIN
-  ).length;
-
-  const stats: StatItem[] = [
-    {
-      label: "Total Pengguna",
-      value: totalUsers,
-      icon: Users,
-      colorClass: "text-primary",
-    },
-    {
-      label: "Aktif",
-      value: activeUsers,
-      icon: UserCheck,
-      colorClass: "text-emerald-500",
-    },
-    {
-      label: "Nonaktif",
-      value: inactiveUsers,
-      icon: UserX,
-      colorClass: "text-zinc-400",
-    },
-    {
-      label: "Admin / S. Admin",
-      value: adminCount,
-      icon: Shield,
-      colorClass: "text-blue-500",
-    },
-  ];
+  // Derive Data
+  const activeCount = data.filter((u) => u.isActive).length;
+  const inactiveCount = data.filter((u) => !u.isActive).length;
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* 1. Header */}
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      {/* Sticky Header */}
       <Header
-        title="Master Pengguna"
-        onSearchChange={onSearchChange}
-        onRefresh={handleRefresh}
-        onAdd={handleAdd}
+        title="Manajemen Pengguna"
+        onRefresh={refetch}
+        onAdd={handleOpenAdd}
+        isFilterOpen={showFilter}
+        onToggleFilter={() => setShowFilter(!showFilter)}
+        onSearch={(value) => updateFilters({ search: value })}
       />
 
-      {/* 2. Stats */}
-      <Stats items={stats} className="grid-cols-2 sm:grid-cols-4" />
+      {/* Main Content Area */}
+      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {/* Stats Section */}
+        <Stats
+          items={[
+            { label: "Total Pengguna", value: meta.totalCount, icon: Users, colorClass: "text-blue-500" },
+            { label: "Aktif", value: activeCount, icon: UserCheck, colorClass: "text-emerald-500" },
+            { label: "Nonaktif", value: inactiveCount, icon: UserX, colorClass: "text-rose-500" },
+          ]}
+        />
 
-      {/* 3. Filter */}
-      <Filter
-        statusOptions={STATUS_FILTER_OPTIONS}
-        vendorOptions={ROLE_FILTER_OPTIONS}
-        selectedStatus={statusFilter}
-        selectedVendor={roleFilter}
-        onStatusChange={onStatusFilterChange}
-        onVendorChange={onRoleFilterChange}
-        onReset={onReset}
-      />
+        {/* Filter Section */}
+        {showFilter && (
+          <Filter
+            statusOptions={USER_ROLE_FILTERS}
+            vendorOptions={USER_STATUS_FILTERS}
+            selectedStatus={filters.role}
+            selectedVendor={filters.isActive !== undefined ? filters.isActive.toString() : "ALL"}
+            onStatusChange={(val) => updateFilters({ role: val })}
+            onVendorChange={(val) => 
+              updateFilters({ isActive: val === "ALL" ? undefined : val === "true" })
+            }
+            onReset={() => updateFilters({ role: "ALL", isActive: undefined })}
+          />
+        )}
 
-      {/* 4. Datatable */}
-      <Datatable
-        columns={columns}
-        data={users}
-        isLoading={isLoading}
-        pageCount={meta?.totalPages ?? 0}
-        currentPage={page}
-        onPageChange={setPage}
-        pageSize={pageSize}
-        onPageSizeChange={setPageSize}
-        emptyMessage="Tidak ada pengguna ditemukan. Coba ubah filter atau tambah pengguna baru."
-        enableColumnVisibility
-      />
+        {/* Data Grid */}
+        <UserTable
+          data={data}
+          isLoading={isLoading}
+          pageCount={meta.totalPages}
+          currentPage={meta.page}
+          pageSize={meta.limit}
+          onPageChange={setPage}
+          onPageSizeChange={setLimit}
+          onRefresh={refetch}
+          onEdit={handleOpenEdit}
+        />
+      </div>
 
-      {/* Modals */}
+      {/* Persistence Layer (Modals) */}
       <UserFormModal
-        isOpen={isFormModalOpen}
-        onClose={() => setIsFormModalOpen(false)}
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={handleModalSuccess}
         user={selectedUser}
-      />
-      <UserStatusModal
-        user={selectedUser}
-        isOpen={isStatusModalOpen}
-        onClose={() => setIsStatusModalOpen(false)}
       />
     </div>
   );

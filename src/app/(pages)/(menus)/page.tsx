@@ -4,7 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { useViewport } from "@/providers/app-provider";
+import { useApp } from "@/providers/app-provider";
 import {
   ArrowRight,
   CheckCircle2,
@@ -36,7 +36,7 @@ const cardVariants = {
 } as const;
 
 export default function WelcomePage() {
-  const { isMobile } = useViewport();
+  const { isMobile } = useApp();
 
   // Solusi ESLint: Lazy-initialization status login aman dari SSR & Hydration Error
   const [isLoggedIn, setIsLoggedIn] = React.useState<boolean>(() => {

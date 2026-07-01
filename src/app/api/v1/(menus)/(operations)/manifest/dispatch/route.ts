@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
     });
 
   } catch (error) {
-    console.error("[POST /dispatch]", error);
+    console.error("[POST /manifest/dispatch]", error);
     const err: JsonApiErrorObject = { 
       status: "500", 
       title: "Internal Server Error", 

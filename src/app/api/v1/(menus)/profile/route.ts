@@ -22,10 +22,14 @@ async function authenticateOperator(req: NextRequest): Promise<string | null> {
 }
 
 async function buildUserResource(userId: string): Promise<JsonApiResource | null> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { warehouse: true },
-  });
+  const [user, scanCount] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      include: { warehouse: true },
+    }),
+    prisma.scanLog.count({ where: { userId } }),
+  ]);
+
   if (!user) return null;
 
   const resource: JsonApiResource = {
@@ -38,6 +42,9 @@ async function buildUserResource(userId: string): Promise<JsonApiResource | null
       isActive: user.isActive,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
+    },
+    meta: {
+      totalScans: scanCount,
     },
     links: {
       self: `/api/v1/profile`,
@@ -54,6 +61,7 @@ async function buildUserResource(userId: string): Promise<JsonApiResource | null
       },
     };
     resource.meta = {
+      ...resource.meta,
       warehouseCode: user.warehouse.code,
       warehouseName: user.warehouse.name,
       warehouseTimezone: user.warehouse.timezone,
@@ -119,105 +127,72 @@ export async function PUT(req: NextRequest) {
 
     const body = await req.json();
     const isSecurityRotation = "currentPassword" in body;
+    let updatedResource: JsonApiResource | null = null;
 
     if (isSecurityRotation) {
-      // Update password
       const validation = securitySchema.safeParse(body);
       if (!validation.success) {
         const firstIssue = validation.error.issues[0];
-        const fieldPath = String(firstIssue.path[0]);
         const error: JsonApiErrorObject = {
           status: "400",
           title: "Validation Error",
           detail: firstIssue.message,
           code: "VALIDATION_ERROR",
-          source: { pointer: `/${fieldPath}` },
+          source: { pointer: `/${String(firstIssue.path[0])}` },
         };
         return JsonApiResponse.error({ errors: [error], statusCode: 400, message: "Bad Request" });
       }
 
       const { currentPassword, newPassword } = validation.data;
-
       const user = await prisma.user.findUnique({ where: { id: userId } });
       if (!user) {
-        const error: JsonApiErrorObject = {
-          status: "404",
-          title: "Not Found",
-          detail: "User not found.",
-          code: "USER_NOT_FOUND",
-        };
+        const error: JsonApiErrorObject = { status: "404", title: "Not Found", detail: "User not found.", code: "USER_NOT_FOUND" };
         return JsonApiResponse.error({ errors: [error], statusCode: 404, message: "Not Found" });
       }
 
       const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
       if (!isMatch) {
-        const error: JsonApiErrorObject = {
-          status: "400",
-          title: "Invalid Credentials",
-          detail: "Current password is incorrect.",
-          code: "INVALID_PASSWORD",
-        };
+        const error: JsonApiErrorObject = { status: "400", title: "Invalid Credentials", detail: "Current password is incorrect.", code: "INVALID_PASSWORD" };
         return JsonApiResponse.error({ errors: [error], statusCode: 400, message: "Bad Request" });
       }
 
-      const newPasswordHash = await bcrypt.hash(newPassword, 12);
       await prisma.user.update({
         where: { id: userId },
-        data: { passwordHash: newPasswordHash },
+        data: { passwordHash: await bcrypt.hash(newPassword, 12) },
       });
 
-      return JsonApiResponse.success({
-        meta: { message: "Password updated successfully." },
-        statusCode: 200,
-        message: "Password updated successfully",
-      });
+      updatedResource = await buildUserResource(userId);
     } else {
-      // Update profile (name & email)
       const validation = profileSchema.safeParse(body);
       if (!validation.success) {
         const firstIssue = validation.error.issues[0];
-        const fieldPath = String(firstIssue.path[0]);
         const error: JsonApiErrorObject = {
           status: "400",
           title: "Validation Error",
           detail: firstIssue.message,
           code: "VALIDATION_ERROR",
-          source: { pointer: `/${fieldPath}` },
+          source: { pointer: `/${String(firstIssue.path[0])}` },
         };
         return JsonApiResponse.error({ errors: [error], statusCode: 400, message: "Bad Request" });
       }
 
       const { name, email } = validation.data;
-
-      const emailConflict = await prisma.user.findFirst({
-        where: {
-          email,
-          NOT: { id: userId },
-        },
-      });
+      const emailConflict = await prisma.user.findFirst({ where: { email, NOT: { id: userId } } });
       if (emailConflict) {
-        const error: JsonApiErrorObject = {
-          status: "409",
-          title: "Conflict",
-          detail: "Email already used by another user.",
-          code: "EMAIL_CONFLICT",
-        };
+        const error: JsonApiErrorObject = { status: "409", title: "Conflict", detail: "Email already used.", code: "EMAIL_CONFLICT" };
         return JsonApiResponse.error({ errors: [error], statusCode: 409, message: "Conflict" });
       }
 
-      await prisma.user.update({
-        where: { id: userId },
-        data: { name, email },
-      });
-
-      const updatedResource = await buildUserResource(userId);
-      return JsonApiResponse.success({
-        data: updatedResource || undefined,
-        meta: { message: "Profile updated successfully." },
-        statusCode: 200,
-        message: "Profile updated successfully",
-      });
+      await prisma.user.update({ where: { id: userId }, data: { name, email } });
+      updatedResource = await buildUserResource(userId);
     }
+
+    return JsonApiResponse.success({
+      data: updatedResource || undefined,
+      meta: { message: "Profile updated successfully." },
+      statusCode: 200,
+      message: "Profile updated successfully",
+    });
   } catch (error) {
     console.error("Profile PUT Error:", error);
     const errObj: JsonApiErrorObject = {

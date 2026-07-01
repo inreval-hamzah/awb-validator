@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/providers/app-provider";
+import { BackgroundPattern } from "@/components/layout/background-pattern";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -91,6 +92,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-background font-sans antialiased selection:bg-primary selection:text-primary-foreground">
         {/* Kontainer Tunggal Pemegang Ekosistem State Global */}
         <AppProvider>
+          <BackgroundPattern />
           {children}
         </AppProvider>
       </body>

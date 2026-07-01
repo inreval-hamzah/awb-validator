@@ -13,33 +13,27 @@ export interface StatItem {
 
 interface StatsProps {
   items: StatItem[];
-  className?: string; // Menyediakan celah untuk overwrite susunan grid-cols via props
+  className?: string;
 }
 
-// Variasi animasi kontainer utama (Memicu efek stagger beruntun)
 const containerVariants = {
   hidden: { opacity: 0 },
   show: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.08,
-      delayChildren: 0.05,
+      staggerChildren: 0.06,
+      delayChildren: 0.02,
     },
   },
 };
 
-// Variasi animasi per item kartu dengan efek bouncy spring yang eye-catchy
 const cardVariants = {
-  hidden: { opacity: 0, y: 25, scale: 0.95 },
+  hidden: { opacity: 0, y: 15, scale: 0.98 },
   show: { 
     opacity: 1, 
     y: 0, 
     scale: 1,
-    transition: { 
-      type: "spring", 
-      stiffness: 260, 
-      damping: 18 
-    } 
+    transition: { type: "spring", stiffness: 300, damping: 20 } 
   },
 } as const;
 
@@ -50,8 +44,7 @@ export default function Stats({ items, className }: StatsProps) {
       initial="hidden"
       animate="show"
       className={cn(
-        // Default layout grid jika props className tidak diisi
-        "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 w-full",
+        "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 w-full",
         className
       )}
     >
@@ -62,38 +55,32 @@ export default function Stats({ items, className }: StatsProps) {
           <motion.div
             key={idx}
             variants={cardVariants}
-            whileHover={{ 
-              y: -5, 
-              scale: 1.02,
-              transition: { duration: 0.2, ease: "easeOut" }
-            }}
-            whileTap={{ scale: 0.98 }}
-            className="group cursor-pointer"
+            whileHover={{ y: -2 }}
+            className="group"
           >
-            <Card className="relative overflow-hidden border-border bg-card/60 backdrop-blur-xs shadow-xs transition-all duration-300 group-hover:shadow-lg group-hover:border-primary/30 group-hover:bg-card">
+            <Card className="relative overflow-hidden bg-card border border-border shadow-sm transition-all duration-300 hover:border-primary/50 hover:shadow-md h-full">
               
-              {/* Ornamen visual gradien halus saat di-hover (Eye Catchy Background Layer) */}
-              <div className="absolute inset-0 bg-linear-to-br from-primary/0 via-primary/0 to-primary/[0.02] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-              
-              <CardContent className="p-4 space-y-3">
-                {/* Atas: Label & Kontainer Ikon dengan Efek Glow */}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground/90 group-hover:text-foreground transition-colors duration-300">
+              <CardContent className="p-4 flex flex-col justify-between h-full space-y-4">
+                {/* Header: Label & Icon */}
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground group-hover:text-primary transition-colors">
                     {item.label}
                   </span>
                   
-                  {/* Badge Pembungkus Ikon */}
-                  <div className="p-2 rounded-xl bg-muted/50 border border-border/40 group-hover:border-primary/20 group-hover:bg-primary/5 transition-all duration-300 shadow-2xs">
+                  <div className={cn(
+                    "p-1.5 rounded-lg border border-border/50",
+                    "group-hover:bg-primary/10 group-hover:border-primary/20 transition-all"
+                  )}>
                     <Icon className={cn(
-                      "h-4 w-4 transition-transform duration-500 group-hover:rotate-12",
+                      "h-3.5 w-3.5",
                       item.colorClass || "text-muted-foreground"
                     )} />
                   </div>
                 </div>
 
-                {/* Bawah: Nilai Angka Metrik Utama */}
+                {/* Body: Metric Value */}
                 <div className="space-y-0.5">
-                  <div className="text-2xl md:text-3xl font-black text-foreground tracking-tight tabular-nums group-hover:text-primary transition-colors duration-300">
+                  <div className="text-2xl font-black text-foreground tracking-tight tabular-nums">
                     {typeof item.value === "number" ? item.value.toLocaleString("id-ID") : item.value}
                   </div>
                 </div>

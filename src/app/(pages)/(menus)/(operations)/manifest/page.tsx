@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import Header from "@/components/main/header";
 import Stats from "@/components/main/stats";
 import { FileText, Package, Truck } from "lucide-react";
@@ -57,6 +58,10 @@ export default function ManifestPage() {
     router.push(`/print/manifest/${handoverCode}`);
   };
 
+  const handleAdd = () => {
+    toast.info("Fitur buat manifest akan segera hadir");
+  };
+
   const handleReset = () => {
     setSearch("");
     setVendorId("");
@@ -91,9 +96,11 @@ export default function ManifestPage() {
       <Header
         title="Manifest Serah Terima"
         onRefresh={() => manifestsQuery.refetch()}
+        onAdd={handleAdd}
       />
 
       <Stats items={statsItems} className="grid-cols-2 md:grid-cols-3" />
+  // ...
 
       <ManifestFilterBar
         search={search}

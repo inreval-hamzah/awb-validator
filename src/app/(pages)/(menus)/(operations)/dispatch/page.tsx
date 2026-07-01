@@ -15,7 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+}
+from "@/components/ui/select";
 import { toast } from "sonner";
 
 import { DispatchedAwb, dispatchFormSchema, DispatchFormValues } from "./_types";
@@ -53,7 +54,28 @@ export default function DispatchPage() {
   const [isValidating, setIsValidating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [handoverCode, setHandoverCode] = useState("");
+  const [isMounted, setIsMounted] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Load from localStorage when component mounts
+  useEffect(() => {
+    const saved = localStorage.getItem("dispatch_outbound_cache");
+    if (saved) {
+      try {
+        setScannedList(JSON.parse(saved));
+      } catch (e) {
+        console.error("Failed to parse cached dispatch list", e);
+      }
+    }
+    setIsMounted(true);
+  }, []);
+
+  // Save to localStorage whenever scannedList changes
+  useEffect(() => {
+    if (isMounted) {
+      localStorage.setItem("dispatch_outbound_cache", JSON.stringify(scannedList));
+    }
+  }, [scannedList, isMounted]);
 
   const { data: vendors = [], isLoading: isLoadingVendors } = useQuery({
     queryKey: ["vendor-options"],
@@ -101,12 +123,8 @@ export default function DispatchPage() {
         { id: result.id, awbNumber: result.awbNumber, scannedAt: new Date().toISOString() },
         ...prev
       ]);
-      // Bunyi bip sukses (opsional jika perangkat tidak otomatis bunyi)
-      // new Audio('/beep.mp3').play().catch(()=>{});
     } catch (error: any) {
       toast.error("Validasi Gagal", { description: error.message });
-      // Bunyi bip error
-      // new Audio('/error.mp3').play().catch(()=>{});
     } finally {
       setIsValidating(false);
       setInputValue("");
@@ -140,6 +158,8 @@ export default function DispatchPage() {
       const result = await submitDispatch(payload);
       setHandoverCode(result.handoverCode);
       setStep("SUCCESS");
+      setScannedList([]);
+      localStorage.removeItem("dispatch_outbound_cache");
       toast.success("Serah Terima Berhasil");
     } catch (error: any) {
       toast.error("Gagal Memproses Serah Terima", { description: error.message });

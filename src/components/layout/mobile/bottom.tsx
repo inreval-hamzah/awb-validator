@@ -3,10 +3,11 @@
 import * as React from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Home, Grid, LogOut } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface MobileBottomNavProps {
   onMenuClick: () => void;
-  onHomeClick?: () => void; // BARU: Fungsi pemicu penutupan menu dari luar
+  onHomeClick?: () => void;
   isMenuOpen: boolean;
 }
 
@@ -19,7 +20,8 @@ export function MobileBottomNav({ onMenuClick, onHomeClick, isMenuOpen }: Mobile
     if (isLoggingOut) return;
     setIsLoggingOut(true);
     try {
-      await fetch("/api/auth/logout", {
+      // Standardisasi ke /api/v1/logout agar sinkron dengan TopBar
+      await fetch("/api/v1/logout", {
         method: "POST",
         credentials: "include",
       });
@@ -30,7 +32,6 @@ export function MobileBottomNav({ onMenuClick, onHomeClick, isMenuOpen }: Mobile
     }
   };
 
-  // BARU: Menangani aksi klik tombol Beranda agar menu tertutup dahulu
   const handleHomeNavigation = () => {
     if (onHomeClick) onHomeClick();
     router.push("/");
@@ -39,42 +40,47 @@ export function MobileBottomNav({ onMenuClick, onHomeClick, isMenuOpen }: Mobile
   const isHomeActive = pathname === "/";
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/60 bg-background/80 pb-safe backdrop-blur-xl shrink-0 select-none">
-      <div className="flex items-center justify-around h-14 px-2">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background pb-safe shrink-0 select-none shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+      <div className="flex items-center justify-around h-14">
         
-        {/* 1. TOMBOL BERANDA (Diperbarui dengan fungsi handler baru) */}
+        {/* 1. TOMBOL BERANDA */}
         <button
           onClick={handleHomeNavigation}
-          className={`flex flex-col items-center justify-center w-20 h-full transition-all active:scale-90 cursor-pointer ${
-            isHomeActive && !isMenuOpen ? "text-primary font-bold" : "text-muted-foreground hover:text-foreground"
-          }`}
+          className={cn(
+            "flex flex-col items-center justify-center w-full h-full transition-all active:scale-95 cursor-pointer",
+            isHomeActive && !isMenuOpen ? "text-primary" : "text-muted-foreground hover:text-foreground"
+          )}
         >
-          <Home className="w-4.5 h-4.5" />
-          <span className="text-[10px] mt-1 tracking-tight">Beranda</span>
+          <Home className="h-5 w-5" />
+          <span className="text-[9px] font-bold mt-1 uppercase tracking-wider">Home</span>
         </button>
 
-        {/* 2. TOMBOL MENU OPERASIONAL */}
+        {/* 2. TOMBOL MENU */}
         <button
           onClick={onMenuClick}
-          className={`flex flex-col items-center justify-center w-20 h-full transition-all active:scale-90 cursor-pointer ${
-            isMenuOpen ? "text-primary font-bold" : "text-muted-foreground hover:text-foreground"
-          }`}
+          className={cn(
+            "flex flex-col items-center justify-center w-full h-full transition-all active:scale-95 cursor-pointer",
+            isMenuOpen ? "text-primary" : "text-muted-foreground hover:text-foreground"
+          )}
         >
-          <div className={`p-1 rounded-xl transition-colors ${isMenuOpen ? "bg-primary/10" : ""}`}>
-            <Grid className="w-4.5 h-4.5" />
+          <div className={cn(
+            "p-1 rounded-lg transition-colors",
+            isMenuOpen ? "bg-primary/10" : ""
+          )}>
+            <Grid className="h-5 w-5" />
           </div>
-          <span className="text-[10px] mt-0.5 tracking-tight">Menu</span>
+          <span className="text-[9px] font-bold mt-0.5 uppercase tracking-wider">Menu</span>
         </button>
 
         {/* 3. TOMBOL LOGOUT */}
         <button
           onClick={handleLogout}
           disabled={isLoggingOut}
-          className="flex flex-col items-center justify-center w-20 h-full text-destructive/80 hover:text-destructive transition-all active:scale-90 cursor-pointer disabled:opacity-50"
+          className="flex flex-col items-center justify-center w-full h-full text-destructive/70 hover:text-destructive transition-all active:scale-95 cursor-pointer disabled:opacity-50"
         >
-          <LogOut className="w-4.5 h-4.5" />
-          <span className="text-[10px] mt-1 tracking-tight">
-            {isLoggingOut ? "Keluar.." : "Keluar"}
+          <LogOut className="h-5 w-5" />
+          <span className="text-[9px] font-bold mt-1 uppercase tracking-wider">
+            {isLoggingOut ? "..." : "Keluar"}
           </span>
         </button>
 
